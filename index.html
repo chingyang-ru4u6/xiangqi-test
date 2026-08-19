@@ -1,0 +1,2756 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>中國象棋 - 純離線終極版</title>
+    <style>
+        /* ================= 原生 CSS 變數與主題 ================= */
+        :root {
+            --bg-body: #f3f4f6;
+            --bg-panel: #ffffff;
+            --bg-input: #f9fafb;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --border-color: #e5e7eb;
+            --primary: #d97706;      
+            --primary-hover: #b45309;
+            --secondary: #4f46e5;    
+            --danger: #ef4444;       
+            --danger-hover: #dc2626;
+            --success: #10b981;      
+            --info: #3b82f6;
+            
+            --xiangqi-board: #e3c18f;
+            --xiangqi-line: #5c3d11;
+            --piece-bg: #fce5c8;
+            --red-piece: #c0392b;
+            --black-piece: #2c3e50;
+            
+            --track-bg: #d1d5db;     /* 滑桿軌道淺色 */
+        }
+
+        /* 預設深色模式色彩 */
+        html.dark {
+            --bg-body: #111827;
+            --bg-panel: #1f2937;
+            --bg-input: #374151;
+            --text-main: #f9fafb;
+            --text-muted: #9ca3af;
+            --border-color: #4b5563;
+            --primary: #d97706;      
+            --primary-hover: #f59e0b;
+            --secondary: #818cf8;    
+            --info: #3b82f6;
+
+            /* 深色模式下的棋盤稍微加深，但不改變墨水線條，使其更護眼 */
+            --xiangqi-board: #cca780;
+            --xiangqi-line: #3a2205;
+            --piece-bg: #d6b899;
+            --red-piece: #9b2015;
+            --black-piece: #1a252f;
+            
+            --track-bg: #6b7280;     /* 滑桿軌道深色 */
+        }
+
+        /* ================= 基礎重置與通用設定 ================= */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+        body { background-color: var(--bg-body); color: var(--text-main); transition: background-color 0.3s, color 0.3s; user-select: none; display: flex; flex-direction: column; min-height: 100vh; overflow-x: hidden; touch-action: manipulation; }
+        button { cursor: pointer; border: none; outline: none; background: none; font-size: inherit; color: inherit; transition: all 0.2s; }
+        
+        /* 移除禁止游標，改為一般箭頭 */
+        button:disabled { opacity: 0.5; cursor: default; }
+        
+        .hidden { display: none !important; }
+        
+        /* ================= 佈局與元件 ================= */
+        header { width: 100%; max-width: 1024px; margin: 0 auto; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); flex-shrink: 0; }
+        .header-title { display: flex; align-items: center; gap: 8px; font-size: 1.25rem; font-weight: bold; letter-spacing: 1px; color: var(--text-main); }
+        .theme-btn { padding: 8px; border-radius: 8px; background-color: var(--bg-input); display: flex; align-items: center; justify-content: center; border: 1px solid var(--border-color); }
+        
+        main { flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; width: 100%; height: 100%; }
+        
+        /* 設定面板區塊 */
+        .panel { background-color: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 16px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); padding: 24px; width: 100%; max-width: 450px; display: flex; flex-direction: column; gap: 20px; }
+        .panel-title { font-size: 1.25rem; font-weight: bold; text-align: center; margin-bottom: 8px; }
+        /* 陣營選擇按鈕 */
+        .role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .role-card { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; border-radius: 12px; border: 2px solid var(--border-color); background-color: var(--bg-input); }
+        .role-card.active-red { border-color: var(--danger); background-color: rgba(239, 68, 68, 0.1); }
+        .role-card.active-black { border-color: var(--text-main); background-color: rgba(107, 114, 128, 0.2); }
+        .role-icon { width: 48px; height: 48px; border-radius: 50%; background-color: var(--piece-bg); border: 3px solid; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: bold; margin-bottom: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .role-icon.red { color: var(--red-piece); border-color: var(--red-piece); }
+        .role-icon.black { color: var(--black-piece); border-color: var(--black-piece); }
+        .role-text { font-size: 0.875rem; font-weight: 600; }
+        /* 設定滑桿區 */
+        .settings-box { background-color: var(--bg-input); padding: 16px; border-radius: 12px; border: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 16px; }
+        .slider-row { display: flex; flex-direction: column; gap: 8px; }
+        .slider-header { display: flex; justify-content: space-between; align-items: center; font-size: 0.875rem; font-weight: 600; }
+        .slider-header svg { width: 16px; height: 16px; margin-right: 4px; vertical-align: middle; }
+        .badge { font-size: 0.75rem; font-weight: bold; padding: 2px 8px; border-radius: 4px; }
+        .badge-indigo { background-color: rgba(79, 70, 229, 0.1); color: var(--secondary); }
+        .badge-amber { background-color: rgba(217, 119, 6, 0.1); color: var(--primary); }
+        /* 原生滑桿樣式完美修復 */
+        input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; background: transparent; outline: none; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 8px; background: var(--track-bg); border-radius: 4px; cursor: pointer; }
+        input[type=range]::-moz-range-track { width: 100%; height: 8px; background: var(--track-bg); border-radius: 4px; cursor: pointer; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 20px; width: 20px; border-radius: 50%; background: var(--primary); cursor: pointer; margin-top: -6px; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        input[type=range]::-moz-range-thumb { height: 20px; width: 20px; border-radius: 50%; background: var(--primary); cursor: pointer; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        /* 通用按鈕 */
+        .btn-main { width: 100%; background-color: var(--primary); color: white; font-weight: bold; padding: 14px; border-radius: 12px; font-size: 1.125rem; display: flex; justify-content: center; align-items: center; gap: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .btn-main:hover { background-color: var(--primary-hover); }
+        .btn-sub { flex: 1; background-color: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-main); font-weight: bold; padding: 10px; border-radius: 10px; display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 0.875rem; }
+        .btn-sub:hover { background-color: var(--border-color); }
+        .btn-danger { background-color: var(--danger); color: white; border: none; }
+        .btn-danger:hover { background-color: var(--danger-hover); }
+
+        /* =========== 遊戲主畫面與棋盤配置 (RWD) =========== */
+        .game-layout { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 1024px; align-items: center; }
+        @media(min-width: 768px) { .game-layout { flex-direction: row; align-items: flex-start; justify-content: center; gap: 32px; } }
+        
+        .board-section { display: flex; flex-direction: column; width: 100%; align-items: center; flex: 1; }
+        .players-bar { width: 100%; max-width: 600px; display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; margin-bottom: 8px; align-items: center; text-align: center; }
+        .player-tag { background-color: var(--bg-panel); padding: 8px; border-radius: 12px; border: 2px solid transparent; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .player-tag.active { border-color: var(--primary); }
+        .tag-sub { font-size: 10px; color: var(--text-muted); }
+        .tag-name { font-size: 0.875rem; font-weight: bold; }
+        .tag-name.red { color: var(--danger); }
+        
+        .status-center { display: flex; flex-direction: column; align-items: center; min-width: 130px; }
+        .status-text { font-size: 0.875rem; font-weight: bold; color: var(--primary); }
+        .status-text.check { color: var(--danger); animation: pulse 1s infinite; }
+        .ping-dot { width: 8px; height: 8px; border-radius: 50%; background-color: var(--primary); margin-top: 4px; animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite; }
+        /* 棋盤本體 (完美隨視窗大小自適應) */
+        .board-container { 
+            width: min(100%, 600px, calc((100vh - 220px) * 0.9)); 
+            aspect-ratio: 9/10; 
+            position: relative; 
+            background-color: var(--xiangqi-board); 
+            border: 5px solid var(--xiangqi-line); 
+            border-radius: 4px; 
+            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3); 
+            touch-action: none; 
+            overflow: hidden; 
+            container-type: inline-size; 
+        }
+        @media(min-width: 768px) {
+            .board-container { width: min(600px, calc((100vh - 120px) * 0.9)); }
+        }
+
+        .board-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; stroke: var(--xiangqi-line); }
+        .board-grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(10, 1fr); z-index: 10; }
+        .cell { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        .cell.highlight { background-color: rgba(59, 232, 7, 0.475); }
+        /* 棋子樣式 (使用容器查詢 cqw 確保縮放時字體依然完美) */
+        .piece { 
+            position: absolute; width: 85%; height: 85%; border-radius: 50%; display: flex; align-items: center; justify-content: center; 
+            font-weight: bold; border: 2.5px solid; font-size: 6cqw; background-color: var(--piece-bg); z-index: 20; 
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.5), inset 0 -4px 6px -2px rgba(0,0,0,0.3), inset 0 2px 4px rgba(255,255,255,0.8); 
+            transition: transform 0.15s, box-shadow 0.15s; 
+        }
+        .piece.red { color: var(--red-piece); border-color: var(--red-piece); }
+        .piece.black { color: var(--black-piece); border-color: var(--black-piece); }
+        .piece.selected { transform: scale(1.1) translateY(-2px); box-shadow: 0 6px 10px -1px rgba(0,0,0,0.6), inset 0 -4px 6px -2px rgba(0,0,0,0.3), inset 0 2px 4px rgba(255,255,255,0.9); z-index: 40; outline: 4px solid var(--success); outline-offset: 2px; }
+        /* 提示點 */
+        .hint-dot { width: 25%; height: 25%; background-color: var(--success); border-radius: 50%; z-index: 10; box-shadow: 0 2px 4px rgba(0,0,0,0.2); animation: pulse-hint 1.5s infinite; pointer-events: none; }
+        .hint-capture { position: absolute; inset: 0; border: 4px solid var(--success); border-radius: 50%; z-index: 30; pointer-events: none; opacity: 0.9; }
+
+        /* ================= 側邊欄 (紀錄與資訊) ================= */
+        .side-section { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+        @media(min-width: 768px) { .side-section { width: 300px; flex-shrink: 0; } }
+        
+        .info-card { background-color: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .info-title { font-size: 0.75rem; font-weight: bold; color: var(--text-muted); border-bottom: 1px solid var(--border-color); padding-bottom: 6px; margin-bottom: 8px; display: flex; align-items: center; gap: 4px; }
+        .info-title svg { width: 16px; height: 16px; }
+        
+        /* 完美修正凸出版面：嚴格限制寬度(94%)與置中，杜絕被 padding 撐破 */
+        .history-list { flex-grow: 1; height: 120px; max-height: 250px; overflow-y: auto; overflow-x: hidden; background-color: var(--bg-input); border-radius: 6px; border: 1px solid var(--border-color); padding: 8px 4px; font-family: monospace; font-size: 13px; width: 94%; margin: 0 auto; box-sizing: border-box; }
+        .history-item { display: flex; padding: 4px 0; border-bottom: 1px solid var(--border-color); align-items: center; width: 100%; box-sizing: border-box; }
+        .history-item:last-child { border-bottom: none; }
+        .h-num { width: 30px; color: var(--text-muted); text-align: center; flex-shrink: 0; }
+        .h-red, .h-blk { flex: 1; font-weight: bold; padding: 0 2px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+        .h-red { color: var(--danger); }
+        .h-blk { color: var(--text-main); }
+
+        /* 推演模式特殊字體樣式 (綠色) */
+        .sandbox-text { color: var(--success) !important; font-style: italic; opacity: 0.95; }
+        .dark .sandbox-text { color: #34d399 !important; }
+
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: center; }
+        .stat-box { background-color: var(--bg-input); padding: 8px; border-radius: 8px; border: 1px solid var(--border-color); }
+        .stat-box.full { grid-column: span 2; background-color: rgba(79, 70, 229, 0.05); border-color: rgba(79, 70, 229, 0.2); }
+        .stat-label { font-size: 10px; color: var(--text-muted); margin-bottom: 2px; }
+        .stat-val { font-size: 0.875rem; font-weight: bold; font-family: monospace; }
+        .stat-val.large { font-size: 1.125rem; color: var(--secondary); }
+        
+        /* ================= 排局編輯器特定樣式 ================= */
+        .editor-label { width: 100%; text-align: center; font-size: 0.875rem; font-weight: bold; color: var(--text-muted); margin: 4px 0; }
+        .palette-row { display: flex; justify-content: space-between; margin-bottom: 12px; }
+        .palette-btn { width: 38px; height: 38px; border-radius: 50%; background-color: var(--piece-bg); border: 2.5px solid; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.1rem; }
+        .palette-btn.red { color: var(--red-piece); border-color: var(--red-piece); }
+        .palette-btn.black { color: var(--black-piece); border-color: var(--black-piece); }
+        .tool-btn { width: 100%; padding: 10px; background-color: var(--bg-input); border: 2px solid transparent; border-radius: 8px; font-weight: bold; font-size: 0.875rem; display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 12px; }
+        .tool-btn.active-tool { border-color: var(--success); background-color: rgba(16, 185, 129, 0.1); }
+        .tool-btn.danger { color: var(--danger); }
+        .palette-btn.active-tool { outline: 4px solid var(--success); outline-offset: 2px; transform: scale(1.1); }
+
+        /* ================= 彈出式視窗遮罩樣式 ================= */
+        .modal-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background-color: rgba(0, 0, 0, 0.5); backdrop-filter: blur(2px); }
+
+        /* ================= 動畫特效 ================= */
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        @keyframes ping { 0% { transform: scale(1); opacity: 1; } 75%, 100% { transform: scale(2); opacity: 0; } }
+        @keyframes pulse-hint { 0%, 100% { transform: scale(0.8); opacity: 0.8; } 50% { transform: scale(1.1); opacity: 1; } }
+        @keyframes cross-fade { 0% { transform: scale(0.5); opacity: 0; } 20% { transform: scale(1.2); opacity: 1; } 80% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+        .cross-anim { position: absolute; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; color: var(--danger); pointer-events: none; animation: cross-fade 0.6s ease-out forwards; }
+        
+        /* 卷軸美化 */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .dark ::-webkit-scrollbar-thumb { background: #4b5563; }
+    </style>
+</head>
+<body>
+
+    <div id="custom-modal" class="modal-overlay hidden">
+        <div style="background-color: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 16px; padding: 24px; max-width: 320px; width: 90%; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3); text-align: center; display: flex; flex-direction: column; gap: 20px;">
+            <div id="custom-modal-text" style="font-size: 1.125rem; font-weight: bold; color: var(--text-main); line-height: 1.5;"></div>
+            <div id="custom-modal-actions" style="display: flex; gap: 12px; justify-content: center;"></div>
+        </div>
+    </div>
+
+    <header>
+        <div class="header-title">
+            <svg style="color:var(--primary)" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" y1="14" x2="9" y2="18"/><line x1="7" y1="17" x2="4" y2="20"/><line x1="3" y1="19" x2="5" y2="21"/></svg>
+            中國象棋 AI 大師
+        </div>
+        <button id="theme-toggle" class="theme-btn" aria-label="切換主題">
+            <svg id="theme-sun" style="color:var(--primary); width:20px; height:20px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+            <svg id="theme-moon" class="hidden" style="color:var(--secondary); width:20px; height:20px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+    </header>
+
+    <main>
+        <div id="setup-panel" class="panel">
+            
+            <div style="display:flex; background:var(--bg-input); border-radius:12px; padding:4px; margin-bottom:8px; border: 1px solid var(--border-color);">
+                <button id="tab-ai" class="mode-tab active" style="flex:1; padding:10px; border-radius:8px; font-weight:bold; background:var(--bg-panel); box-shadow:0 2px 4px rgba(0,0,0,0.05); color:var(--text-main);">單機挑戰 AI</button>
+                <button id="tab-pvp" class="mode-tab" style="flex:1; padding:10px; border-radius:8px; font-weight:bold; color:var(--text-muted);">本機雙人對戰</button>
+            </div>
+            
+            <div id="ai-settings-group" style="display:flex; flex-direction:column; gap:20px;">
+                <div class="role-grid">
+                    <button id="choose-red" class="role-card active-red">
+                        <div class="role-icon red">帥</div>
+                        <span class="role-text">玩家執紅 (先手)</span>
+                    </button>
+                    <button id="choose-black" class="role-card">
+                        <div class="role-icon black">將</div>
+                        <span class="role-text">玩家執黑 (後手)</span>
+                    </button>
+                </div>
+
+                <div class="settings-box">
+                    <div class="slider-row">
+                        <div class="slider-header">
+    <span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--secondary)">
+            <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
+            <rect x="9" y="9" width="6" height="6"></rect>
+            <line x1="9" y1="1" x2="9" y2="4"></line>
+            <line x1="15" y1="1" x2="15" y2="4"></line>
+            <line x1="9" y1="20" x2="9" y2="23"></line>
+            <line x1="15" y1="20" x2="15" y2="23"></line>
+            <line x1="20" y1="9" x2="23" y2="9"></line>
+            <line x1="20" y1="14" x2="23" y2="14"></line>
+            <line x1="1" y1="9" x2="4" y2="9"></line>
+            <line x1="1" y1="14" x2="4" y2="14"></line>
+        </svg> 
+        AI 探索深度上限
+    </span>
+    <span id="ai-depth-badge" class="badge badge-indigo">10 層</span>
+</div>
+                        <input type="range" id="ai-depth-slider" min="2" max="10" value="10">
+                    </div>
+                    <div class="slider-row">
+                        <div class="slider-header">
+                            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--primary)"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></svg> AI 思考時間限制</span>
+                            <span id="time-limit-value" class="badge badge-amber">3 秒</span>
+                        </div>
+                        <input type="range" id="time-limit-slider" min="1" max="15" value="3">
+                    </div>
+                </div>
+            </div>
+
+            <div id="pvp-settings-group" class="hidden" style="display:flex; flex-direction:column; gap:20px;">
+                <div class="settings-box">
+                    <div class="slider-header" style="margin-bottom:8px;">
+                        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--primary)"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg> 棋盤顯示方式</span>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:12px; padding-left:4px;">
+                        <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                            <input type="radio" name="pvp-style" value="NORMAL" checked style="width:18px; height:18px; accent-color: var(--primary);"> 
+                            <span style="font-weight:600; font-size:15px;">一律朝下 (預設)</span>
+                        </label>
+                        <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                            <input type="radio" name="pvp-style" value="FACING" style="width:18px; height:18px; accent-color: var(--primary);"> 
+                            <span style="font-weight:600; font-size:15px;">面對面 (黑方字體反轉朝上)</span>
+                        </label>
+                        <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                            <input type="radio" name="pvp-style" value="FLIP" style="width:18px; height:18px; accent-color: var(--primary);"> 
+                            <span style="font-weight:600; font-size:15px;">自動翻轉 (每步自動換視角)</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div style="border-top: 1px solid var(--border-color); padding-top: 16px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                    <span style="font-size:14px; font-weight:bold;">自訂盤面排局 (殘局模式)</span>
+                    <span id="custom-active-badge" class="hidden" style="font-size:12px; font-weight:bold; background:rgba(16,185,129,0.2); color:var(--success); padding:2px 6px; border-radius:4px;">✨ 已啟用</span>
+                </div>
+                <div style="display:flex; gap:8px;">
+                    <button id="open-editor-btn" class="btn-sub" style="color:var(--secondary); border-color:var(--secondary);">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg> 進入擺棋編輯器
+                    </button>
+                    <button id="clear-custom-btn" class="hidden btn-sub btn-danger" style="flex:0 0 auto; padding:0 16px;">清除</button>
+                </div>
+            </div>
+
+            <button id="start-game-btn" class="btn-main" style="margin-top:8px;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg> 進入對局
+            </button>
+        </div>
+
+        <div id="editor-panel" class="game-layout hidden">
+            <div class="board-section">
+                <div style="width:100%; max-width:600px; display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; padding:0 8px;">
+                    <h2 style="font-size:18px; font-weight:bold; color:var(--secondary); display:flex; align-items:center; gap:4px;">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="m2 2 7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg> 自訂擺陣模式
+                    </h2>
+                    <button id="editor-turn-btn" style="padding:6px 16px; border-radius:8px; background:rgba(239,68,68,0.1); color:var(--danger); border:2px solid var(--danger); font-weight:bold; font-size:14px;">
+                        此局由 紅方 先手
+                    </button>
+                </div>
+                
+                <div id="editor-top-label" class="editor-label">上方: 電腦</div>
+                
+                <div class="board-container">
+                    <svg class="board-svg" viewBox="0 0 900 1000">
+                        <defs>
+                            <g id="mark-left-e" stroke="var(--xiangqi-line)" stroke-width="4" fill="none" stroke-linecap="square">
+                                <path d="M -8 -22 L -8 -8 L -22 -8 M -8 22 L -8 8 L -22 8" />
+                            </g>
+                            <g id="mark-right-e" stroke="var(--xiangqi-line)" stroke-width="4" fill="none" stroke-linecap="square">
+                                <path d="M 8 -22 L 8 -8 L 22 -8 M 8 22 L 8 8 L 22 8" />
+                            </g>
+                            <g id="mark-full-e">
+                                <use href="#mark-left-e" /><use href="#mark-right-e" />
+                            </g>
+                        </defs>
+                        <rect x="50" y="50" width="800" height="900" fill="none" stroke-width="6"/>
+                        <g fill="none" stroke-width="3">
+                            <line x1="50" y1="150" x2="850" y2="150" /><line x1="50" y1="250" x2="850" y2="250" />
+                            <line x1="50" y1="350" x2="850" y2="350" /><line x1="50" y1="450" x2="850" y2="450" />
+                            <line x1="50" y1="550" x2="850" y2="550" /><line x1="50" y1="650" x2="850" y2="650" />
+                            <line x1="50" y1="750" x2="850" y2="750" /><line x1="50" y1="850" x2="850" y2="850" />
+                            <line x1="150" y1="50" x2="150" y2="450" /><line x1="150" y1="550" x2="150" y2="950" />
+                            <line x1="250" y1="50" x2="250" y2="450" /><line x1="250" y1="550" x2="250" y2="950" />
+                            <line x1="350" y1="50" x2="350" y2="450" /><line x1="350" y1="550" x2="350" y2="950" />
+                            <line x1="450" y1="50" x2="450" y2="450" /><line x1="450" y1="550" x2="450" y2="950" />
+                            <line x1="550" y1="50" x2="550" y2="450" /><line x1="550" y1="550" x2="550" y2="950" />
+                            <line x1="650" y1="50" x2="650" y2="450" /><line x1="650" y1="550" x2="650" y2="950" />
+                            <line x1="750" y1="50" x2="750" y2="450" /><line x1="750" y1="550" x2="750" y2="950" />
+                            <line x1="350" y1="50" x2="550" y2="250" /><line x1="550" y1="50" x2="350" y2="250" />
+                            <line x1="350" y1="750" x2="550" y2="950" /><line x1="550" y1="750" x2="350" y2="950" />
+                        </g>
+                        <use href="#mark-full-e" x="150" y="250" /><use href="#mark-full-e" x="750" y="250" />
+                        <use href="#mark-full-e" x="150" y="750" /><use href="#mark-full-e" x="750" y="750" />
+                        <use href="#mark-right-e" x="50" y="350" /><use href="#mark-full-e" x="250" y="350" />
+                        <use href="#mark-full-e" x="450" y="350" /><use href="#mark-full-e" x="650" y="350" /><use href="#mark-left-e" x="850" y="350" />
+                        <use href="#mark-right-e" x="50" y="650" /><use href="#mark-full-e" x="250" y="650" />
+                        <use href="#mark-full-e" x="450" y="650" /><use href="#mark-full-e" x="650" y="650" /><use href="#mark-left-e" x="850" y="650" />
+                        <text x="250" y="500" font-size="56" font-weight="bold" fill="var(--xiangqi-line)" stroke="none" text-anchor="middle" dominant-baseline="middle">楚 河</text>
+                        <text x="650" y="500" font-size="56" font-weight="bold" fill="var(--xiangqi-line)" stroke="none" text-anchor="middle" dominant-baseline="middle">漢 界</text>
+                    </svg>
+                    <div id="editor-board-grid" class="board-grid"></div>
+                </div>
+                
+                <div id="editor-bottom-label" class="editor-label">下方: 玩家</div>
+            </div>
+
+            <div class="side-section">
+                <div class="info-card">
+                    <div class="info-title">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.1 12 6"/><path d="m5.1 8-2.9-.8"/><path d="m6 12-1.9 2"/><path d="M7.2 2.2 8 5.1"/><path d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"/></svg> 選擇畫筆工具
+                    </div>
+                    
+                    <button id="editor-pointer-btn" class="tool-btn active-tool">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"/></svg> 選取
+                    </button>
+                    
+                    <div class="palette-row" id="palette-red"></div>
+                    <div class="palette-row" id="palette-black"></div>
+                    
+                    <button id="editor-eraser-btn" class="tool-btn danger">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg> 刪除棋子
+                    </button>
+
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px;">
+                        <button id="editor-clear-board" class="btn-sub btn-danger">清空盤面</button>
+                        <button id="editor-reset-board" class="btn-sub" style="color:var(--secondary); border-color:var(--secondary);">預設陣型</button>
+                    </div>
+
+                    <button id="editor-confirm-btn" class="btn-main" style="background:var(--success); font-size:16px; margin-bottom:8px;">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> 儲存並完成排局
+                    </button>
+                    <button id="editor-cancel-btn" class="btn-sub">取消</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="game-panel" class="game-layout hidden">
+            
+            <div class="board-section">
+                <div class="players-bar">
+                    <div id="red-card" class="player-tag active">
+                        <div class="tag-sub">紅方</div>
+                        <div class="tag-name red" id="red-player-name">玩家</div>
+                    </div>
+                    <div class="status-center">
+                        <div class="status-text" id="turn-status">紅方思考中</div>
+                        <div class="ping-dot" id="status-ping"></div>
+                    </div>
+                    <div id="black-card" class="player-tag">
+                        <div class="tag-sub">黑方</div>
+                        <div class="tag-name" id="black-player-name">電腦</div>
+                    </div>
+                </div>
+
+                <div class="board-container">
+                    <svg class="board-svg" viewBox="0 0 900 1000">
+                        <defs>
+                            <g id="mark-left" stroke="var(--xiangqi-line)" stroke-width="4" fill="none" stroke-linecap="square">
+                                <path d="M -8 -22 L -8 -8 L -22 -8 M -8 22 L -8 8 L -22 8" />
+                            </g>
+                            <g id="mark-right" stroke="var(--xiangqi-line)" stroke-width="4" fill="none" stroke-linecap="square">
+                                <path d="M 8 -22 L 8 -8 L 22 -8 M 8 22 L 8 8 L 22 8" />
+                            </g>
+                            <g id="mark-full">
+                                <use href="#mark-left" /><use href="#mark-right" />
+                            </g>
+                        </defs>
+
+                        <rect x="50" y="50" width="800" height="900" fill="none" stroke-width="6"/>
+                        <g fill="none" stroke-width="3">
+                            <line x1="50" y1="150" x2="850" y2="150" /><line x1="50" y1="250" x2="850" y2="250" />
+                            <line x1="50" y1="350" x2="850" y2="350" /><line x1="50" y1="450" x2="850" y2="450" />
+                            <line x1="50" y1="550" x2="850" y2="550" /><line x1="50" y1="650" x2="850" y2="650" />
+                            <line x1="50" y1="750" x2="850" y2="750" /><line x1="50" y1="850" x2="850" y2="850" />
+                            <line x1="150" y1="50" x2="150" y2="450" /><line x1="150" y1="550" x2="150" y2="950" />
+                            <line x1="250" y1="50" x2="250" y2="450" /><line x1="250" y1="550" x2="250" y2="950" />
+                            <line x1="350" y1="50" x2="350" y2="450" /><line x1="350" y1="550" x2="350" y2="950" />
+                            <line x1="450" y1="50" x2="450" y2="450" /><line x1="450" y1="550" x2="450" y2="950" />
+                            <line x1="550" y1="50" x2="550" y2="450" /><line x1="550" y1="550" x2="550" y2="950" />
+                            <line x1="650" y1="50" x2="650" y2="450" /><line x1="650" y1="550" x2="650" y2="950" />
+                            <line x1="750" y1="50" x2="750" y2="450" /><line x1="750" y1="550" x2="750" y2="950" />
+                            <line x1="350" y1="50" x2="550" y2="250" /><line x1="550" y1="50" x2="350" y2="250" />
+                            <line x1="350" y1="750" x2="550" y2="950" /><line x1="550" y1="750" x2="350" y2="950" />
+                        </g>
+
+                        <use href="#mark-full" x="150" y="250" /><use href="#mark-full" x="750" y="250" />
+                        <use href="#mark-full" x="150" y="750" /><use href="#mark-full" x="750" y="750" />
+                        <use href="#mark-right" x="50" y="350" /><use href="#mark-full" x="250" y="350" />
+                        <use href="#mark-full" x="450" y="350" /><use href="#mark-full" x="650" y="350" />
+                        <use href="#mark-left" x="850" y="350" />
+                        <use href="#mark-right" x="50" y="650" /><use href="#mark-full" x="250" y="650" />
+                        <use href="#mark-full" x="450" y="650" /><use href="#mark-full" x="650" y="650" />
+                        <use href="#mark-left" x="850" y="650" />
+
+                        <text x="250" y="500" font-size="56" font-weight="bold" fill="var(--xiangqi-line)" stroke="none" text-anchor="middle" dominant-baseline="middle">楚 河</text>
+                        <text x="650" y="500" font-size="56" font-weight="bold" fill="var(--xiangqi-line)" stroke="none" text-anchor="middle" dominant-baseline="middle">漢 界</text>
+                    </svg>
+                    
+                    <svg id="arrow-svg" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:15;" viewBox="0 0 900 1000">
+                        <defs>
+                            <marker id="arrowhead" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto" markerUnits="strokeWidth">
+                                <polygon points="0 1, 6 3, 0 5" fill="rgba(59, 130, 246, 0.9)"/>
+                            </marker>
+                            <marker id="arrowhead-small" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto" markerUnits="strokeWidth">
+                                <polygon points="0 1.5, 5 3, 0 4.5" fill="rgba(59, 130, 246, 0.9)"/>
+                            </marker>
+                        </defs>
+                        <g id="arrow-layer"></g>
+                    </svg>
+                    
+                    <div id="board-grid" class="board-grid"></div>
+                </div>
+            </div>
+
+            <div class="side-section">
+                <div class="info-card" style="height:160px;">
+                    <div class="info-title">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.1 12 6"/><path d="m5.1 8-2.9-.8"/><path d="m6 12-1.9 2"/><path d="M7.2 2.2 8 5.1"/><path d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"/></svg> 即時棋譜紀錄
+                    </div>
+                    <div id="history-list" class="history-list"></div>
+                </div>
+
+                <div class="info-card hidden" id="pvp-ingame-settings">
+                    <div class="info-title" style="color:var(--primary);">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg> 雙人對戰視角切換
+                    </div>
+                    <select id="pvp-style-select" style="width:100%; padding:8px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-input); color:var(--text-main); font-weight:bold; outline:none; cursor:pointer;">
+                        <option value="NORMAL">一律朝下 (預設)</option>
+                        <option value="FACING">面對面 (黑方反轉)</option>
+                        <option value="FLIP">自動翻轉 (跟隨回合)</option>
+                    </select>
+                </div>
+
+                <div class="info-card" id="ai-stats-card">
+                    <div class="info-title" style="color:var(--primary);">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></svg> AI 引擎分析
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat-box full">
+                            <div class="stat-label">AI 計算耗時</div>
+                            <div id="stat-time-big" class="stat-val large">-</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">到達深度</div>
+                            <div id="stat-depth" class="stat-val">-</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">評估節點</div>
+                            <div id="stat-nodes" class="stat-val">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="ai-controls-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+                    <button id="force-change-btn" class="btn-sub" style="color:var(--danger); border-color:var(--danger);" disabled>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg> 強制變招
+                    </button>
+                    <button id="clear-blacklist-btn" class="btn-sub" disabled style="transition: all 0.2s ease;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg> 清空黑名單
+                    </button>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+                    <button id="sandbox-btn" class="btn-sub" style="color:var(--success); border-color:var(--success);">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg> 開始推演
+                    </button>
+                    <button id="undo-btn" class="btn-sub">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg> 悔棋
+                    </button>
+                </div>
+                <button id="back-menu-btn" class="btn-sub btn-danger" style="width: 100%;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg> 結束對局 / 回選單
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // ======= 遊戲模式與黑名單變數 =======
+        let gameMode = 'AI'; // 'AI' 或是 'PVP'
+        let pvpStyle = 'NORMAL'; // 'NORMAL', 'FACING', 'FLIP'
+        
+        let aiBlacklist = []; 
+        let canForceChange = false; 
+
+        function getRenderPerspective(isEditor = false) {
+            if (isEditor) {
+                return RED; 
+            }
+            if (gameMode === 'AI') return playerColor;
+            if (gameMode === 'PVP') {
+                if (pvpStyle === 'FLIP') {
+                    return isSandboxMode ? sandboxBackup.turn : currentTurn;
+                }
+                return RED;
+            }
+            return RED;
+        }
+
+        // ======= 共用自訂提示視窗工具 =======
+        function showModal(message, isConfirm, onConfirm, onCancel = null) {
+            const modal = document.getElementById('custom-modal');
+            const text = document.getElementById('custom-modal-text');
+            const actions = document.getElementById('custom-modal-actions');
+            
+            text.innerText = message;
+            actions.innerHTML = '';
+            
+            if (isConfirm) {
+                const cancelBtn = document.createElement('button');
+                cancelBtn.className = 'btn-sub';
+                cancelBtn.innerText = '取消';
+                cancelBtn.onclick = () => {
+                    modal.classList.add('hidden');
+                    if (onCancel) onCancel();
+                };
+                
+                const okBtn = document.createElement('button');
+                okBtn.className = 'btn-sub btn-danger';
+                okBtn.innerText = '確定';
+                okBtn.onclick = () => {
+                    modal.classList.add('hidden');
+                    if (onConfirm) onConfirm();
+                };
+                
+                actions.appendChild(cancelBtn);
+                actions.appendChild(okBtn);
+            } else {
+                const okBtn = document.createElement('button');
+                okBtn.className = 'btn-main';
+                okBtn.innerText = '確定';
+                okBtn.onclick = () => modal.classList.add('hidden');
+                actions.appendChild(okBtn);
+            }
+            
+            modal.classList.remove('hidden');
+        }
+
+        // ======= UI 與事件綁定 =======
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+            const isDark = document.documentElement.classList.toggle('dark');
+            if (isDark) {
+                document.getElementById('theme-sun').classList.remove('hidden');
+                document.getElementById('theme-moon').classList.add('hidden');
+            } else {
+                document.getElementById('theme-sun').classList.add('hidden');
+                document.getElementById('theme-moon').classList.remove('hidden');
+            }
+        });
+        if (document.documentElement.classList.contains('dark')) {
+            document.getElementById('theme-sun').classList.remove('hidden');
+            document.getElementById('theme-moon').classList.add('hidden');
+        }
+
+        document.getElementById('choose-red').addEventListener('click', (e) => {
+            playerColor = RED; aiColor = BLACK;
+            e.currentTarget.classList.add('active-red');
+            document.getElementById('choose-black').classList.remove('active-black');
+        });
+
+        document.getElementById('choose-black').addEventListener('click', (e) => {
+            playerColor = BLACK; aiColor = RED;
+            e.currentTarget.classList.add('active-black');
+            document.getElementById('choose-red').classList.remove('active-red');
+        });
+
+        document.getElementById('ai-depth-slider').addEventListener('input', (e) => {
+            aiDepth = parseInt(e.target.value);
+            document.getElementById('ai-depth-badge').innerText = `${aiDepth} 層`;
+        });
+
+        document.getElementById('time-limit-slider').addEventListener('input', (e) => {
+            document.getElementById('time-limit-value').innerText = `${e.target.value} 秒`;
+            aiMaxTimeMs = parseInt(e.target.value) * 1000;
+        });
+
+        const tabAi = document.getElementById('tab-ai');
+        const tabPvp = document.getElementById('tab-pvp');
+        const aiGroup = document.getElementById('ai-settings-group');
+        const pvpGroup = document.getElementById('pvp-settings-group');
+
+        tabAi.addEventListener('click', () => {
+            gameMode = 'AI';
+            tabAi.classList.add('active');
+            tabAi.style.background = 'var(--bg-panel)';
+            tabAi.style.boxShadow = '0 2px 4px rgba(0,0,0,0.05)';
+            tabAi.style.color = 'var(--text-main)';
+            
+            tabPvp.classList.remove('active');
+            tabPvp.style.background = 'transparent';
+            tabPvp.style.boxShadow = 'none';
+            tabPvp.style.color = 'var(--text-muted)';
+            
+            aiGroup.classList.remove('hidden');
+            pvpGroup.classList.add('hidden');
+        });
+
+        tabPvp.addEventListener('click', () => {
+            gameMode = 'PVP';
+            tabPvp.classList.add('active');
+            tabPvp.style.background = 'var(--bg-panel)';
+            tabPvp.style.boxShadow = '0 2px 4px rgba(0,0,0,0.05)';
+            tabPvp.style.color = 'var(--text-main)';
+            
+            tabAi.classList.remove('active');
+            tabAi.style.background = 'transparent';
+            tabAi.style.boxShadow = 'none';
+            tabAi.style.color = 'var(--text-muted)';
+            
+            pvpGroup.classList.remove('hidden');
+            aiGroup.classList.add('hidden');
+        });
+
+        document.querySelectorAll('input[name="pvp-style"]').forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                pvpStyle = e.target.value;
+            });
+        });
+
+        document.getElementById('pvp-style-select').addEventListener('change', (e) => {
+            pvpStyle = e.target.value;
+            document.querySelector(`input[name="pvp-style"][value="${pvpStyle}"]`).checked = true;
+            renderBoard();
+        });
+
+
+        // ======= AI 與遊戲核心邏輯 =======
+        const RED = 1, BLACK = -1, EMPTY = 0;
+        const K = 1, A = 2, E = 3, H = 4, R = 5, C = 6, P = 7; 
+        const PIECE_NAMES = {
+            [RED]: { [K]:'帥', [A]:'仕', [E]:'相', [H]:'傌', [R]:'俥', [C]:'炮', [P]:'兵' },
+            [BLACK]: { [K]:'將', [A]:'士', [E]:'象', [H]:'馬', [R]:'車', [C]:'砲', [P]:'卒' }
+        };
+        const PIECE_VALUES = { [K]: 10000, [R]: 900, [C]: 480, [H]: 430, [E]: 200, [A]: 200, [P]: 100 };
+
+        const PST = {
+            [P]: [
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [90, 90, 110, 120, 120, 120, 110, 90, 90], 
+                [90, 90, 110, 120, 120, 120, 110, 90, 90],
+                [70, 90, 110, 110, 110, 110, 110, 90, 70],
+                [70, 70, 70, 70, 70, 70, 70, 70, 70], 
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0], 
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0]
+            ],
+            [H]: [
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [20, 20, 20, 20, 20, 20, 20, 20, 20],
+                [20, 30, 40, 40, 40, 40, 40, 30, 20],
+                [20, 30, 40, 40, 40, 40, 40, 30, 20],
+                [20, 30, 40, 40, 40, 40, 40, 30, 20],
+                [10, 20, 30, 30, 30, 30, 30, 20, 10],
+                [10, 20, 30, 30, 30, 30, 30, 20, 10],
+                [10, 20, 30, 30, 30, 30, 30, 20, 10],
+                [ 0, 10, 20, 20, 20, 20, 20, 10,  0],
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0]
+            ],
+            [R]: [
+                [10, 20, 20, 20, 20, 20, 20, 20, 10],
+                [10, 20, 30, 30, 30, 30, 30, 20, 10],
+                [10, 20, 20, 20, 20, 20, 20, 20, 10],
+                [10, 20, 20, 20, 20, 20, 20, 20, 10],
+                [10, 20, 20, 20, 20, 20, 20, 20, 10],
+                [10, 20, 20, 20, 20, 20, 20, 20, 10],
+                [10, 20, 20, 20, 20, 20, 20, 20, 10],
+                [10, 20, 20, 20, 20, 20, 20, 20, 10],
+                [10, 20, 30, 30, 30, 30, 30, 20, 10],
+                [ 0, 10, 10, 10, 10, 10, 10, 10,  0] 
+            ],
+            [C]: [
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [10, 10, 20, 20, 20, 20, 20, 10, 10],
+                [10, 10, 20, 20, 20, 20, 20, 10, 10],
+                [10, 10, 20, 20, 20, 20, 20, 10, 10],
+                [10, 10, 20, 20, 20, 20, 20, 10, 10],
+                [10, 10, 20, 20, 20, 20, 20, 10, 10],
+                [20, 20, 30, 30, 30, 30, 30, 20, 20], 
+                [10, 10, 20, 20, 20, 20, 20, 10, 10],
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0]
+            ],
+            [A]: [ 
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [ 0,  0,  0, 10, 20, 10,  0,  0,  0],
+                [ 0,  0,  0, 15, 25, 15,  0,  0,  0],
+                [ 0,  0,  0, 20, 30, 20,  0,  0,  0]
+            ],
+            [K]: [ 
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+                [ 0,  0,  0,-10,-10,-10,  0,  0,  0],
+                [ 0,  0,  0, 10, 10, 10,  0,  0,  0],
+                [ 0,  0,  0, 20, 30, 20,  0,  0,  0]
+            ]
+        };
+
+        function getPositionalValue(type, side, r, c) {
+            let pr = side === RED ? r : 9 - r; 
+            return PST[type] ? PST[type][pr][c] : 0;
+        }
+
+        // ============ BigInt Zobrist Hashing ============
+        function randomBigInt() {
+            let high = BigInt(Math.floor(Math.random() * 0x100000000));
+            let low = BigInt(Math.floor(Math.random() * 0x100000000));
+            return (high << 32n) | low;
+        }
+
+        const ZOBRIST = new BigInt64Array(15 * 10 * 9);
+        for(let i=0; i<ZOBRIST.length; i++) ZOBRIST[i] = randomBigInt();
+        const ZOBRIST_TURN = randomBigInt();
+
+        function getPieceIdx(val) {
+            if (val === 0) return 0;
+            return val > 0 ? val : 7 - val; 
+        }
+
+        function initZobrist(b, turn) {
+            let h = 0n;
+            for(let r=0; r<10; r++) {
+                for(let c=0; c<9; c++) {
+                    if (b[r][c] !== EMPTY) {
+                        h ^= ZOBRIST[getPieceIdx(b[r][c])*90 + r*9 + c];
+                    }
+                }
+            }
+            if (turn === BLACK) h ^= ZOBRIST_TURN;
+            return h;
+        }
+
+        const TT_SIZE = 1048576; 
+        const TT_KEY = new BigInt64Array(TT_SIZE);
+        const TT_SCORE = new Int32Array(TT_SIZE);
+        const TT_DEPTH = new Int8Array(TT_SIZE);
+        const TT_FLAG = new Int8Array(TT_SIZE);
+        const TT_MOVE = new Int32Array(TT_SIZE); 
+
+        function clearTT() {
+            TT_KEY.fill(0n); TT_SCORE.fill(0); TT_DEPTH.fill(0); TT_FLAG.fill(0); TT_MOVE.fill(0);
+        }
+
+        const OPENING_BOOK = new Map();
+
+        function hashBoardStr(b, turn) {
+            let s = turn === RED ? 'R|' : 'B|';
+            for(let r=0; r<10; r++) {
+                for(let c=0; c<9; c++) {
+                    if(b[r][c] !== EMPTY) s += b[r][c] + ',' + r + ',' + c + ';';
+                }
+            }
+            return s;
+        }
+
+        function getFlippedBoard(b) {
+            let nb = Array(10).fill(null).map(()=>Array(9).fill(EMPTY));
+            for(let r=0; r<10; r++) {
+                for(let c=0; c<9; c++) nb[r][c] = b[r][8-c];
+            }
+            return nb;
+        }
+
+        function getFlippedMove(m) {
+            return { fromR: m.fromR, fromC: 8 - m.fromC, toR: m.toR, toC: 8 - m.toC };
+        }
+
+        function parseUCCI(ucci) {
+            const cols = {a:0, b:1, c:2, d:3, e:4, f:5, g:6, h:7, i:8};
+            let fc = cols[ucci[0]], fr = 9 - parseInt(ucci[1]);
+            let tc = cols[ucci[2]], tr = 9 - parseInt(ucci[3]);
+            return { fromR: fr, fromC: fc, toR: tr, toC: tc };
+        }
+
+        function buildOpeningBook() {
+            const sequences = [
+                // === 優先推薦的高權重開局 (Weight: 10) ===
+                { s: "h2e2 h9g7 h0g2 g6g5 i0h0 i9h9 b0c2 h7h3 c3c4 c9e7 g2i1 h3h2", w: 10, p: false },
+                { s: "h2e2 b9c7 h0g2 h9g7 i0h0 i9h9 g3g4 c6c5 b0a2 a6a5 h0h4 g9e7 b2c2 c7b5 a0a1 a9a6", w: 10, p: false },
+                { s: "c3c4 b7c7 h2e2 c9e7 h0g2 c6c5 b0a2 c5c4 i0h0 i9i8 h0h4 i8f8 a0b0 f8f6 d0e1 b9d8 b2d2 a9b9 b0b9 d8b9 h4c4 b9a7 a3a4 a7c6 c4h4 h9i7", w: 10, p: false },
+                { s: "c3c4 g6g5 b0c2 h9g7 g0e2 c9e7 h0f1 b9d8 g3g4 g5g4 i0g0 a9c9 g0g4 c6c5 c4c5 c9c5 c2d4 g7f5 b2d2 i9i8 a0b0 h7f7", w: 10, p: false },
+                { s: "g0e2 c6c5 b2c2 c9e7 b0a2 g6g5 a0b0 b9d8 h0f1 h9g7", w: 10, p: false },
+                { s: "g0e2 h7e7 h0g2 h9g7 g3g4 i9h9 i0h0 b7d7 d0e1 b9c7 b2d2 a9b9 b0c2", w: 10, p: false },
+                { s: "g0e2 b7d7 b0a2 b9c7 g3g4 a9b9 a0b0 h7e7 h0g2 h9g7", w: 10, p: false },
+
+                // === 一般開局 (Weight: 1) ===
+                { s: "h2c2 g6g5 h0g2 h9g7 i0h0 i9h9 h0h4 h7i7 h4f4", w: 1, p: false },
+                { s: "h2c2 h7f7 h0g2 h9g7 i0h0 g6g5 c3c4 c9e7 c2e2 b9c7 b0c2", w: 1, p: false },
+                { s: "h2c2 h9g7 g3g4 i9h9 h0g2 h7i7 c0e2 b9a7 b0d1 a9a8 c2c6 a8f8 d1f2", w: 1, p: false },
+                { s: "h2c2 h9i7 h0g2 i9h9 i0h0 g6g5 h0h4 h7g7 h4d4 b7d7", w: 1, p: false },
+                { s: "h2c2 c9e7 h0g2 h9i7 i0h0 i9i8 c2e2 i8f8 e2e6 f9e8 b2e2 h7f7 b0c2 b9c7", w: 1, p: false },
+                { s: "h2d2 g6g5 h0g2 h9g7 i0h0 i9h9 h0h4 h7i7 h4f4 f9e8 c0e2 c9e7 d0e1", w: 1, p: false },
+                { s: "h2d2 h7f7 h0g2 h9g7 i0h0 g6g5 c3c4 c9e7 d2e2 b9c7 b0c2", w: 1, p: false },
+                { s: "h2g2 b7e7 b2e2 e7e3 d0e1 e3e5 b0c2 h9i7 h0i2 b9c7 a0b0 i9h9 i0h0 a9b9 b0b9 c7b9", w: 1, p: false },
+                { s: "h2g2 h9i7 b2e2 b9c7 b0c2 c6c5 a0b0 h7f7 h0i2 i9h9", w: 1, p: false },
+                { s: "h2g2 h7e7 b2e2 e7e3 f0e1 e3e5 b0c2 b7e7 a0b0 b9c7", w: 1, p: false },
+                { s: "h2i2 g6g5 h0g2 h9g7 i0h0 i9h9 c3c4 b7b3 c0e2 h7h3 g3g4 g5g4 e2g4 h3g3", w: 1, p: false },
+                { s: "h0i2 b7e7 b2e2 b9c7 b0c2 a9b9 h2g2 h9i7 i0h0 i9h9 a0a1", w: 1, p: false },
+                { s: "f0e1 h9g7 g3g4 h7i7 h0g2 i9h9 i0h0 b9c7 c3c4 b7a7", w: 1, p: false },
+                { s: "f0e1 g6g5 h2g2 c6c5 h0i2 b9c7 i0h0 i9i7 h0h4 h9g7", w: 1, p: false },
+                { s: "f0e1 h7i7 g3g4 h9g7 h0g2 i9h9 i0h0 b9c7 c3c4 b7a7", w: 1, p: false },
+                { s: "h2f2 b7e7 b0c2 b9c7 h0g2 h9i7 a0b0 a9b9 c3c4 b9b5", w: 1, p: false },
+                { s: "h2f2 g6g5 h0i2 h9g7 i0h0 i9h9 c3c4 b7d7 b2e2 b9c7 b0c2 a9b9", w: 1, p: false },
+                { s: "i3i4 b7e7 b0c2 b9c7", w: 1, p: false },
+                { s: "i3i4 h9g7 g3g4 h7i7", w: 1, p: false },
+                { s: "i3i4 c6c5 b2c2 c9e7 b0a2 b9c7 a0b0 a9b9 g3g4 h9i7 h0g2 i9i8 a3a4 b7b2 g0e2 c7d5", w: 1, p: false },
+                { s: "i3i4 h7e7 b0c2 h9g7 b2a2 b9c7 a0b0 a9b9", w: 1, p: false },
+                { s: "i3i4 g9e7 c3c4 g6g5 b0c2 h9g7", w: 1, p: false },
+
+                // === 劣勢開局懲罰 (p: true，紅方 AI 絕對不走，只保留黑方應對) ===
+                { s: "e0e1 b7e7", w: 1, p: true }, 
+                { s: "e0e1 h7e7", w: 1, p: true }, 
+                { s: "e3e4 b7e7", w: 1, p: true }, 
+                { s: "e3e4 h7e7", w: 1, p: true }, 
+                { s: "h2h1 h7e7", w: 1, p: true }, 
+                { s: "h2h9 i9h9", w: 1, p: true }, 
+                { s: "i0i2 h7h0", w: 1, p: true }, 
+                { s: "i0i1 h7h0", w: 1, p: true }, 
+                { s: "g0i2 h7e7", w: 1, p: true },
+                { s: "h2h5 c6c5", w: 1, p: true }, 
+                { s: "h2h4 c6c5", w: 1, p: true }, 
+                { s: "h2h3 c6c5", w: 1, p: true }, 
+                { s: "h2h6 b9c7", w: 1, p: true }  
+            ];
+            
+            for (let item of sequences) {
+                let b = Array(10).fill(null).map(()=>Array(9).fill(EMPTY));
+                for(let r=0;r<10;r++) for(let c=0;c<9;c++) b[r][c] = EMPTY;
+                b[0] = [-R, -H, -E, -A, -K, -A, -E, -H, -R];
+                b[2][1] = -C; b[2][7] = -C;
+                b[3] = [-P, EMPTY, -P, EMPTY, -P, EMPTY, -P, EMPTY, -P];
+                b[9] = [R, H, E, A, K, A, E, H, R];
+                b[7][1] = C; b[7][7] = C;
+                b[6] = [P, EMPTY, P, EMPTY, P, EMPTY, P, EMPTY, P];
+                
+                let turn = RED;
+                let moves = item.s.split(" ");
+                let seqWeight = item.w || 1;
+                let isPunish = item.p || false;
+                
+                for (let mStr of moves) {
+                    let m = parseUCCI(mStr);
+                    let isRedTurn = (turn === RED);
+                    
+                    let shouldAdd = !(isPunish && isRedTurn);
+
+                    if (shouldAdd) {
+                        let h1 = hashBoardStr(b, turn);
+                        if (!OPENING_BOOK.has(h1)) OPENING_BOOK.set(h1, []);
+                        let opts = OPENING_BOOK.get(h1);
+                        
+                        let existing = opts.find(x => x.move.fromR===m.fromR && x.move.fromC===m.fromC && x.move.toR===m.toR && x.move.toC===m.toC);
+                        if (existing) {
+                            existing.weight += seqWeight; 
+                        } else {
+                            opts.push({ move: m, weight: seqWeight });
+                        }
+
+                        let fb = getFlippedBoard(b);
+                        let fm = getFlippedMove(m);
+                        let h2 = hashBoardStr(fb, turn);
+                        
+                        if (!OPENING_BOOK.has(h2)) OPENING_BOOK.set(h2, []);
+                        let opts2 = OPENING_BOOK.get(h2);
+                        let existing2 = opts2.find(x => x.move.fromR===fm.fromR && x.move.fromC===fm.fromC && x.move.toR===fm.toR && x.move.toC===fm.toC);
+                        if (existing2) {
+                            existing2.weight += seqWeight;
+                        } else {
+                            opts2.push({ move: fm, weight: seqWeight });
+                        }
+                    }
+
+                    b[m.toR][m.toC] = b[m.fromR][m.fromC];
+                    b[m.fromR][m.fromC] = EMPTY;
+                    turn = -turn;
+                }
+            }
+        }
+        buildOpeningBook();
+
+        let board = Array(10).fill(null).map(() => Array(9).fill(EMPTY));
+        let playerColor = RED, aiColor = BLACK, currentTurn = RED;
+        let selectedCell = null, validMoves = [], lastMove = null, history = [];
+        let aiDepth = 10, aiMaxTimeMs = 3000, isAiThinking = false, evaluatedNodes = 0;
+        let isGameOver = false, isSearchAborted = false;
+        let moveNotations = [];
+        let currentZobristKey = 0n;
+        let historyTable = [];
+        let killerMoves = [];
+        let currentEvalScore = 0; 
+        
+        let customBoardState = null;
+        let customTurnState = RED;
+        let editBoard = [];
+        let editTool = null; 
+        let editTurn = RED;
+        let editorSelectedCell = null;
+        
+        let gameHistoryZobrist = []; 
+
+        let isSandboxMode = false;
+        let sandboxBackup = null;
+        let sandboxBaseHistoryLength = 0;
+
+        const setupPanel = document.getElementById('setup-panel');
+        const gamePanel = document.getElementById('game-panel');
+        const editorPanel = document.getElementById('editor-panel');
+        const boardGrid = document.getElementById('board-grid');
+        const editorBoardGrid = document.getElementById('editor-board-grid');
+        const turnStatus = document.getElementById('turn-status');
+        const statusPing = document.getElementById('status-ping');
+        const undoBtn = document.getElementById('undo-btn');
+        const sandboxBtn = document.getElementById('sandbox-btn');
+        const forceChangeBtn = document.getElementById('force-change-btn');
+        const clearBlacklistBtn = document.getElementById('clear-blacklist-btn');
+
+        function updateBtnStates() {
+            if (isSandboxMode || gameMode === 'PVP') {
+                if (isSandboxMode) {
+                    undoBtn.disabled = history.length <= sandboxBaseHistoryLength;
+                    sandboxBtn.disabled = false;
+                } else {
+                    undoBtn.disabled = (history.length === 0 || isAiThinking);
+                    sandboxBtn.disabled = isGameOver;
+                }
+                forceChangeBtn.disabled = true;
+                clearBlacklistBtn.disabled = true;
+            } else {
+                undoBtn.disabled = (history.length === 0 || isAiThinking);
+                sandboxBtn.disabled = (isAiThinking || isGameOver);
+                forceChangeBtn.disabled = (!canForceChange || isAiThinking || isGameOver);
+                clearBlacklistBtn.disabled = (aiBlacklist.length === 0 || isAiThinking || isGameOver);
+            }
+        }
+
+        forceChangeBtn.addEventListener('click', () => {
+            if (!canForceChange || isAiThinking || isGameOver) return;
+
+            let lastState = history.pop();
+            moveNotations.pop();
+
+            board = lastState.boardState.map(row => [...row]);
+            let prevMove = history.length > 0 ? history[history.length - 1] : null;
+            lastMove = prevMove ? { fromR: prevMove.fromR, fromC: prevMove.fromC, toR: prevMove.toR, toC: prevMove.toC } : null;
+
+            aiBlacklist.push({ fromR: lastState.fromR, fromC: lastState.fromC, toR: lastState.toR, toC: lastState.toC });
+
+            currentTurn = aiColor;
+            canForceChange = false; 
+
+            currentZobristKey = initZobrist(board, currentTurn);
+            currentEvalScore = evaluateBoard(board);
+            rebuildGameHistoryZobrist();
+
+            turnStatus.classList.remove('check');
+            renderHistory();
+            renderBoard();
+
+            checkTurn(); 
+        });
+
+        clearBlacklistBtn.addEventListener('click', () => {
+            if (aiBlacklist.length === 0 || isAiThinking || isGameOver) return;
+            
+            aiBlacklist = [];
+            
+            const originalHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg> 清空黑名單`;
+            clearBlacklistBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg> 已清空！`;
+            clearBlacklistBtn.style.color = "var(--success)";
+            clearBlacklistBtn.style.borderColor = "var(--success)";
+            
+            setTimeout(() => {
+                clearBlacklistBtn.innerHTML = originalHTML;
+                clearBlacklistBtn.style.color = "";
+                clearBlacklistBtn.style.borderColor = "";
+            }, 1000);
+
+            if (!isSandboxMode && gameMode === 'AI' && currentTurn === playerColor) {
+                let lastState = history.pop();
+                moveNotations.pop();
+
+                board = lastState.boardState.map(row => [...row]);
+                let prevMove = history.length > 0 ? history[history.length - 1] : null;
+                lastMove = prevMove ? { fromR: prevMove.fromR, fromC: prevMove.fromC, toR: prevMove.toR, toC: prevMove.toC } : null;
+
+                currentTurn = aiColor;
+                canForceChange = false; 
+
+                currentZobristKey = initZobrist(board, currentTurn);
+                currentEvalScore = evaluateBoard(board);
+                rebuildGameHistoryZobrist();
+
+                turnStatus.classList.remove('check');
+                renderHistory();
+                renderBoard();
+            }
+
+            checkTurn();
+        });
+
+        function showRedCross(cell) {
+            if (!cell) return;
+            const cross = document.createElement('div');
+            cross.className = "cross-anim";
+            cross.innerHTML = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+            cell.appendChild(cross);
+            setTimeout(() => cross.remove(), 600);
+        }
+
+        function updateHintArrow() {
+            if (isGameOver) {
+                clearHintArrow();
+                return;
+            }
+            
+            let moves = getAllLegalMoves(board, currentTurn);
+            
+            if (!isSandboxMode && gameMode === 'AI' && currentTurn !== playerColor) {
+                moves = moves.filter(m => !aiBlacklist.some(b => b.fromR === m.fromR && b.fromC === m.fromC && b.toR === m.toR && b.toC === m.toC));
+            }
+
+            if (moves.length === 1) {
+                drawHintArrow(moves[0]);
+            } else {
+                clearHintArrow();
+            }
+        }
+
+        function drawHintArrow(move) {
+            const layer = document.getElementById('arrow-layer');
+            if (!layer) return;
+            layer.innerHTML = '';
+            if (!move) return;
+
+            const perspective = getRenderPerspective(false); 
+            const vr1 = perspective === RED ? move.fromR : 9 - move.fromR;
+            const vc1 = perspective === RED ? move.fromC : 8 - move.fromC;
+            const vr2 = perspective === RED ? move.toR : 9 - move.toR;
+            const vc2 = perspective === RED ? move.toC : 8 - move.toC;
+
+            const x1 = 50 + vc1 * 100;
+            const y1 = 50 + vr1 * 100;
+            const x2 = 50 + vc2 * 100;
+            const y2 = 50 + vr2 * 100;
+
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const len = Math.sqrt(dx*dx + dy*dy);
+            
+            if(len === 0) return;
+
+            const isSelected = selectedCell && selectedCell.r === move.fromR && selectedCell.c === move.fromC;
+
+            // ★ 完美修復：將判斷放寬到 150，確保「士」的 141.4px 斜向移動也能擁有精緻短箭頭
+            const isShort = len <= 150; 
+            let r1 = isSelected ? 48 : 44;
+            let r2 = 44;
+
+            let pad1 = isShort ? 25 : r1;
+            let pad2 = isShort ? 28 : r2 + 14;
+
+            if (pad1 + pad2 >= len) {
+                pad1 = len / 2 - 2;
+                pad2 = len / 2 - 2;
+            }
+
+            const sx = x1 + (dx / len) * pad1;
+            const sy = y1 + (dy / len) * pad1;
+            const ex = x2 - (dx / len) * pad2;
+            const ey = y2 - (dy / len) * pad2;
+
+            const color = "rgba(59, 130, 246, 0.9)"; 
+
+            const startCircle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+            startCircle.setAttribute("cx", x1);
+            startCircle.setAttribute("cy", y1);
+            startCircle.setAttribute("r", r1); 
+            startCircle.setAttribute("fill", "none");
+            startCircle.setAttribute("stroke", color);
+            startCircle.setAttribute("stroke-width", "4");
+            layer.appendChild(startCircle);
+
+            const endCircle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+            endCircle.setAttribute("cx", x2);
+            endCircle.setAttribute("cy", y2);
+            endCircle.setAttribute("r", r2); 
+            endCircle.setAttribute("fill", "none");
+            endCircle.setAttribute("stroke", color);
+            endCircle.setAttribute("stroke-width", "5");
+            layer.appendChild(endCircle);
+
+            const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+            line.setAttribute("x1", sx);
+            line.setAttribute("y1", sy);
+            line.setAttribute("x2", ex);
+            line.setAttribute("y2", ey);
+            line.setAttribute("stroke", color); 
+            line.setAttribute("stroke-width", isShort ? "8" : "10"); 
+            line.setAttribute("marker-end", isShort ? "url(#arrowhead-small)" : "url(#arrowhead)");
+            line.setAttribute("stroke-linecap", "round");
+
+            layer.appendChild(line);
+        }
+
+        function clearHintArrow() {
+            const layer = document.getElementById('arrow-layer');
+            if(layer) layer.innerHTML = '';
+        }
+
+        document.getElementById('open-editor-btn').addEventListener('click', () => {
+            setupPanel.classList.add('hidden');
+            editorPanel.classList.remove('hidden');
+            initEditor();
+        });
+
+        document.getElementById('clear-custom-btn').addEventListener('click', () => {
+            customBoardState = null;
+            document.getElementById('custom-active-badge').classList.add('hidden');
+            document.getElementById('clear-custom-btn').classList.add('hidden');
+            document.getElementById('open-editor-btn').innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg> 進入擺棋編輯器';
+        });
+
+        function initEditor() {
+            if (customBoardState) {
+                editBoard = customBoardState.map(row => [...row]);
+                editTurn = customTurnState;
+            } else {
+                setStandardBoard(editBoard = Array(10).fill(null).map(() => Array(9).fill(EMPTY)));
+                editTurn = RED;
+            }
+            
+            if (gameMode === 'PVP') {
+                document.getElementById('editor-top-label').innerText = `上方: 黑方玩家`;
+                document.getElementById('editor-bottom-label').innerText = `下方: 紅方玩家`;
+            } else {
+                document.getElementById('editor-top-label').innerText = `上方: 電腦 (${playerColor === RED ? '黑方' : '紅方'})`;
+                document.getElementById('editor-bottom-label').innerText = `下方: 玩家 (${playerColor === RED ? '紅方' : '黑方'})`;
+            }
+
+            setEditTool(null, document.getElementById('editor-pointer-btn'));
+            updateEditorTurnBtn();
+            buildPalette();
+            renderEditorBoard();
+        }
+
+        function setStandardBoard(b) {
+            for(let r=0;r<10;r++) for(let c=0;c<9;c++) b[r][c] = EMPTY;
+            b[0] = [-R, -H, -E, -A, -K, -A, -E, -H, -R];
+            b[2][1] = -C; b[2][7] = -C;
+            b[3] = [-P, EMPTY, -P, EMPTY, -P, EMPTY, -P, EMPTY, -P];
+            b[9] = [R, H, E, A, K, A, E, H, R];
+            b[7][1] = C; b[7][7] = C;
+            b[6] = [P, EMPTY, P, EMPTY, P, EMPTY, P, EMPTY, P];
+        }
+
+        function buildPalette() {
+            const pr = document.getElementById('palette-red');
+            const pb = document.getElementById('palette-black');
+            pr.innerHTML = ''; pb.innerHTML = '';
+            
+            const pieces = [K, A, E, H, R, C, P];
+            pieces.forEach(type => {
+                let btnR = document.createElement('div');
+                btnR.className = "palette-btn red";
+                btnR.innerText = PIECE_NAMES[RED][type];
+                btnR.onclick = () => setEditTool(RED * type, btnR);
+                pr.appendChild(btnR);
+
+                let btnB = document.createElement('div');
+                btnB.className = "palette-btn black";
+                btnB.innerText = PIECE_NAMES[BLACK][type];
+                btnB.onclick = () => setEditTool(BLACK * type, btnB);
+                pb.appendChild(btnB);
+            });
+        }
+
+        function setEditTool(val, el) {
+            if (editorSelectedCell !== null && val !== null) {
+                const {r, c} = editorSelectedCell;
+                let invalidAttempt = false;
+
+                if (val === 'ERASE') {
+                    editBoard[r][c] = EMPTY;
+                } else {
+                    if (isValidPlacement(val, r, c)) {
+                        if (Math.abs(val) === K) {
+                            for(let ir=0; ir<10; ir++) for(let ic=0; ic<9; ic++) {
+                                if (editBoard[ir][ic] === val) editBoard[ir][ic] = EMPTY;
+                            }
+                        }
+                        editBoard[r][c] = val;
+                    } else {
+                        invalidAttempt = true;
+                    }
+                }
+                
+                const perspective = getRenderPerspective(true);
+                const visualRow = perspective === RED ? r : 9 - r;
+                const visualCol = perspective === RED ? c : 8 - c;
+                const cellIndex = visualRow * 9 + visualCol;
+
+                editorSelectedCell = null;
+                renderEditorBoard();
+                if (invalidAttempt) showRedCross(editorBoardGrid.children[cellIndex]);
+                setEditTool(null, document.getElementById('editor-pointer-btn'));
+                return;
+            }
+
+            editTool = val;
+            editorSelectedCell = null; 
+            
+            document.querySelectorAll('.palette-btn, .tool-btn').forEach(btn => {
+                btn.classList.remove('active-tool');
+            });
+            if (el) el.classList.add('active-tool');
+            
+            renderEditorBoard();
+        }
+
+        function isValidPlacement(val, r, c) {
+            const side = Math.sign(val);
+            const type = Math.abs(val);
+            if (type === K || type === A) {
+                if (c < 3 || c > 5) return false;
+                if (side === RED && (r < 7 || r > 9)) return false;
+                if (side === BLACK && (r < 0 || r > 2)) return false;
+            }
+            if (type === E) {
+                if (side === RED && r < 5) return false;
+                if (side === BLACK && r > 4) return false;
+            }
+            if (type === P) {
+                if (side === RED && r > 6) return false;
+                if (side === BLACK && r < 3) return false;
+            }
+            return true;
+        }
+
+        document.getElementById('editor-pointer-btn').addEventListener('click', (e) => setEditTool(null, e.currentTarget));
+        document.getElementById('editor-eraser-btn').addEventListener('click', (e) => setEditTool('ERASE', e.currentTarget));
+
+        document.getElementById('editor-turn-btn').addEventListener('click', () => {
+            editTurn = editTurn === RED ? BLACK : RED;
+            updateEditorTurnBtn();
+        });
+
+        function updateEditorTurnBtn() {
+            const btn = document.getElementById('editor-turn-btn');
+            if (editTurn === RED) {
+                btn.style.color = "var(--danger)";
+                btn.style.borderColor = "var(--danger)";
+                btn.style.background = "rgba(239,68,68,0.1)";
+                btn.innerText = "此局由 紅方 先手";
+            } else {
+                btn.style.color = "var(--text-main)";
+                btn.style.borderColor = "var(--text-muted)";
+                btn.style.background = "rgba(107,114,128,0.1)";
+                btn.innerText = "此局由 黑方 先手";
+            }
+        }
+
+        document.getElementById('editor-clear-board').addEventListener('click', () => {
+            editBoard = Array(10).fill(null).map(() => Array(9).fill(EMPTY));
+            editBoard[0][4] = BLACK * K;
+            editBoard[9][4] = RED * K;
+            editorSelectedCell = null;
+            renderEditorBoard();
+        });
+
+        document.getElementById('editor-reset-board').addEventListener('click', () => {
+            setStandardBoard(editBoard);
+            editorSelectedCell = null;
+            renderEditorBoard();
+        });
+
+        function renderEditorBoard() {
+            editorBoardGrid.innerHTML = '';
+            const perspective = getRenderPerspective(true);
+
+            for (let visualRow = 0; visualRow < 10; visualRow++) {
+                for (let visualCol = 0; visualCol < 9; visualCol++) {
+                    const r = perspective === RED ? visualRow : 9 - visualRow;
+                    const c = perspective === RED ? visualCol : 8 - visualCol;
+                    
+                    const cell = document.createElement('div');
+                    cell.className = "cell";
+                    
+                    const val = editBoard[r][c];
+                    if (val !== EMPTY) {
+                        const pSide = val > 0 ? RED : BLACK;
+                        const pType = Math.abs(val);
+                        const piece = document.createElement('div');
+                        piece.className = `piece ${pSide === RED ? 'red' : 'black'}`;
+                        piece.innerText = PIECE_NAMES[pSide][pType];
+                        
+                        if (editorSelectedCell && editorSelectedCell.r === r && editorSelectedCell.c === c) {
+                            piece.classList.add('selected');
+                        }
+                        cell.appendChild(piece);
+                    }
+
+                    cell.onclick = () => {
+                        let invalidAttempt = false;
+
+                        if (editTool === 'ERASE') {
+                            editBoard[r][c] = EMPTY;
+                            editorSelectedCell = null;
+                        } else if (editTool !== null) {
+                            if (!isValidPlacement(editTool, r, c)) {
+                                invalidAttempt = true;
+                            } else {
+                                if (Math.abs(editTool) === K) {
+                                    for(let ir=0; ir<10; ir++) for(let ic=0; ic<9; ic++) {
+                                        if (editBoard[ir][ic] === editTool) editBoard[ir][ic] = EMPTY;
+                                    }
+                                }
+                                editBoard[r][c] = editTool;
+                            }
+                            editorSelectedCell = null;
+                        } else {
+                            if (editorSelectedCell && editorSelectedCell.r === r && editorSelectedCell.c === c) {
+                                editorSelectedCell = null; 
+                            } else if (editorSelectedCell) {
+                                const p = editBoard[editorSelectedCell.r][editorSelectedCell.c];
+                                if (!isValidPlacement(p, r, c)) {
+                                    invalidAttempt = true;
+                                } else {
+                                    editBoard[r][c] = p; 
+                                    if (editorSelectedCell.r !== r || editorSelectedCell.c !== c) {
+                                        editBoard[editorSelectedCell.r][editorSelectedCell.c] = EMPTY;
+                                    }
+                                }
+                                editorSelectedCell = null;
+                            } else if (val !== EMPTY) {
+                                editorSelectedCell = {r, c};
+                            }
+                        }
+                        
+                        renderEditorBoard();
+                        if (invalidAttempt) {
+                            const cellIndex = visualRow * 9 + visualCol;
+                            showRedCross(editorBoardGrid.children[cellIndex]);
+                        }
+                    };
+                    editorBoardGrid.appendChild(cell);
+                }
+            }
+        }
+
+        document.getElementById('editor-cancel-btn').addEventListener('click', () => {
+            editorPanel.classList.add('hidden');
+            setupPanel.classList.remove('hidden');
+        });
+
+        document.getElementById('editor-confirm-btn').addEventListener('click', () => {
+            let rk = null, bk = null;
+            for(let r=0; r<10; r++) {
+                for(let c=0; c<9; c++) {
+                    if (editBoard[r][c] === RED * K) rk = {r, c};
+                    if (editBoard[r][c] === BLACK * K) bk = {r, c};
+                }
+            }
+            if (!rk || !bk) {
+                showModal("排局無效：盤面必須剛好擁有「一個紅帥」與「一個黑將」！", false);
+                return;
+            }
+            
+            if (rk.c === bk.c) {
+                let hasBlock = false;
+                let minR = Math.min(rk.r, bk.r);
+                let maxR = Math.max(rk.r, bk.r);
+                for (let r = minR + 1; r < maxR; r++) {
+                    if (editBoard[r][rk.c] !== EMPTY) { hasBlock = true; break; }
+                }
+                if (!hasBlock) {
+                    showModal("排局無效：雙方將帥目前直接照面（飛將違規），請在中間放置棋子或移開將帥！", false);
+                    return;
+                }
+            }
+
+            customBoardState = editBoard.map(row => [...row]);
+            customTurnState = editTurn;
+
+            document.getElementById('custom-active-badge').classList.remove('hidden');
+            document.getElementById('clear-custom-btn').classList.remove('hidden');
+            document.getElementById('open-editor-btn').innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg> 修改排局';
+
+            editorPanel.classList.add('hidden');
+            setupPanel.classList.remove('hidden');
+        });
+
+        // ------------------ 遊戲啟動與歷史重構 ------------------
+        function rebuildGameHistoryZobrist() {
+            gameHistoryZobrist = [];
+            let tempBoard = Array(10).fill(null).map(() => Array(9).fill(EMPTY));
+            if (customBoardState) {
+                for(let r=0;r<10;r++) for(let c=0;c<9;c++) tempBoard[r][c] = customBoardState[r][c];
+            } else {
+                setStandardBoard(tempBoard);
+            }
+            let tempTurn = customBoardState ? customTurnState : RED;
+            let z = initZobrist(tempBoard, tempTurn);
+            gameHistoryZobrist.push(z);
+
+            for (let i = 0; i < history.length; i++) {
+                let m = history[i];
+                const pIdx = getPieceIdx(tempBoard[m.fromR][m.fromC]);
+                const cIdx = getPieceIdx(m.captured);
+                z ^= ZOBRIST[pIdx*90 + m.fromR*9 + m.fromC] ^ ZOBRIST[pIdx*90 + m.toR*9 + m.toC] ^ ZOBRIST_TURN;
+                if (cIdx !== 0) z ^= ZOBRIST[cIdx*90 + m.toR*9 + m.toC];
+                
+                tempBoard[m.toR][m.toC] = tempBoard[m.fromR][m.fromC];
+                tempBoard[m.fromR][m.fromC] = EMPTY;
+                gameHistoryZobrist.push(z);
+            }
+        }
+
+        document.getElementById('start-game-btn').addEventListener('click', () => {
+            setupPanel.classList.add('hidden');
+            gamePanel.classList.remove('hidden');
+            
+            if (gameMode === 'PVP') {
+                document.getElementById('red-player-name').innerText = "玩家 1";
+                document.getElementById('black-player-name').innerText = "玩家 2";
+                document.getElementById('ai-stats-card').classList.add('hidden');
+                document.getElementById('pvp-ingame-settings').classList.remove('hidden');
+                document.getElementById('ai-controls-group').classList.add('hidden');
+                document.getElementById('pvp-style-select').value = pvpStyle;
+            } else {
+                document.getElementById('red-player-name').innerText = playerColor === RED ? "玩家" : "電腦";
+                document.getElementById('black-player-name').innerText = playerColor === BLACK ? "玩家" : "電腦";
+                document.getElementById('ai-stats-card').classList.remove('hidden');
+                document.getElementById('pvp-ingame-settings').classList.add('hidden');
+                document.getElementById('ai-controls-group').classList.remove('hidden');
+            }
+            
+            initBoard();
+        });
+
+        document.getElementById('back-menu-btn').addEventListener('click', () => {
+            showModal("確定終止對局並返回選單？", true, () => {
+                gamePanel.classList.add('hidden');
+                setupPanel.classList.remove('hidden');
+                if (isSandboxMode) toggleSandboxMode(); 
+            });
+        });
+
+        sandboxBtn.addEventListener('click', () => {
+            toggleSandboxMode();
+        });
+
+        function toggleSandboxMode() {
+            if (!isSandboxMode) {
+                isSandboxMode = true;
+                sandboxBaseHistoryLength = history.length;
+                sandboxBackup = {
+                    board: board.map(row => [...row]),
+                    turn: currentTurn,
+                    history: history.map(h => ({...h, boardState: h.boardState.map(r=>[...r])})),
+                    notations: [...moveNotations],
+                    zobrist: currentZobristKey,
+                    evalScore: currentEvalScore,
+                    gameZobrist: [...gameHistoryZobrist],
+                    lastMove: lastMove ? {...lastMove} : null,
+                    isGameOver: isGameOver
+                };
+                sandboxBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg> 結束推演';
+                sandboxBtn.style.background = 'rgba(239, 68, 68, 0.1)';
+                sandboxBtn.style.color = 'var(--danger)';
+                sandboxBtn.style.borderColor = 'var(--danger)';
+                
+                isGameOver = false; 
+                checkTurn(); 
+            } else {
+                isSandboxMode = false;
+                let b = sandboxBackup;
+                board = b.board.map(row => [...row]);
+                currentTurn = b.turn;
+                history = b.history;
+                moveNotations = b.notations;
+                currentZobristKey = b.zobrist;
+                currentEvalScore = b.evalScore;
+                gameHistoryZobrist = b.gameZobrist;
+                lastMove = b.lastMove;
+                isGameOver = b.isGameOver;
+                
+                sandboxBackup = null;
+                sandboxBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg> 開始推演';
+                sandboxBtn.style.background = 'transparent';
+                sandboxBtn.style.color = 'var(--success)';
+                sandboxBtn.style.borderColor = 'var(--success)';
+                
+                selectedCell = null;
+                validMoves = [];
+                
+                renderHistory();
+                renderBoard();
+                checkTurn();
+            }
+        }
+
+        undoBtn.addEventListener('click', () => {
+            if (history.length === 0 || isAiThinking) return; 
+            
+            aiBlacklist = [];
+            canForceChange = false;
+
+            if (isSandboxMode || gameMode === 'PVP') {
+                if (isSandboxMode && history.length <= sandboxBaseHistoryLength) return;
+                
+                let lastState = history.pop();
+                moveNotations.pop();
+                
+                if (lastState) {
+                    board = lastState.boardState.map(row => [...row]);
+                    let prevMove = history.length > 0 ? history[history.length - 1] : null;
+                    lastMove = prevMove ? { fromR: prevMove.fromR, fromC: prevMove.fromC, toR: prevMove.toR, toC: prevMove.toC } : null;
+                } else {
+                    if (customBoardState) board = customBoardState.map(row => [...row]);
+                    else setStandardBoard(board);
+                    lastMove = null;
+                }
+                
+                let baseTurn = customBoardState ? customTurnState : RED;
+                currentTurn = (history.length % 2 === 0) ? baseTurn : -baseTurn;
+                
+                selectedCell = null;
+                validMoves = [];
+                isGameOver = false; 
+                
+                currentZobristKey = initZobrist(board, currentTurn); 
+                currentEvalScore = evaluateBoard(board);
+                rebuildGameHistoryZobrist(); 
+                
+                turnStatus.classList.remove('check');
+                renderHistory();
+                renderBoard();
+                checkTurn();
+                return;
+            }
+
+            let lastState = history.pop(); 
+            moveNotations.pop(); 
+            
+            let baseTurn = customBoardState ? customTurnState : RED;
+            let nextTurn = (history.length % 2 === 0) ? baseTurn : -baseTurn;
+            
+            while (history.length > 0 && nextTurn !== playerColor) {
+                lastState = history.pop();
+                moveNotations.pop();
+                nextTurn = (history.length % 2 === 0) ? baseTurn : -baseTurn;
+            }
+            
+            if (lastState) {
+                board = lastState.boardState.map(row => [...row]);
+                let prevMove = history.length > 0 ? history[history.length - 1] : null;
+                lastMove = prevMove ? { fromR: prevMove.fromR, fromC: prevMove.fromC, toR: prevMove.toR, toC: prevMove.toC } : null;
+            } else {
+                if (customBoardState) board = customBoardState.map(row => [...row]);
+                else setStandardBoard(board);
+                lastMove = null;
+            }
+            
+            currentTurn = nextTurn;
+            selectedCell = null;
+            validMoves = [];
+            isGameOver = false; 
+            
+            currentZobristKey = initZobrist(board, currentTurn); 
+            currentEvalScore = evaluateBoard(board);
+            rebuildGameHistoryZobrist(); 
+            
+            turnStatus.classList.remove('check');
+            renderHistory();
+            renderBoard();
+            checkTurn();
+        });
+
+        function initBoard() {
+            if (customBoardState) {
+                board = customBoardState.map(row => [...row]);
+                currentTurn = customTurnState;
+            } else {
+                board = Array(10).fill(null).map(() => Array(9).fill(EMPTY));
+                setStandardBoard(board);
+                currentTurn = RED;
+            }
+            
+            history = []; lastMove = null; selectedCell = null; validMoves = []; 
+            isGameOver = false; moveNotations = []; 
+            isSandboxMode = false; sandboxBackup = null;
+            aiBlacklist = []; canForceChange = false;
+            
+            sandboxBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg> 開始推演';
+            sandboxBtn.style.background = 'transparent';
+            sandboxBtn.style.color = 'var(--success)';
+            sandboxBtn.style.borderColor = 'var(--success)';
+
+            clearTT();
+            currentZobristKey = initZobrist(board, currentTurn);
+            gameHistoryZobrist = [currentZobristKey];
+            currentEvalScore = evaluateBoard(board);
+            historyTable = Array(10).fill(0).map(() => Array(9).fill(0).map(() => Array(10).fill(0).map(() => Array(9).fill(0))));
+            killerMoves = Array(30).fill(null).map(() => Array(2).fill(null));
+
+            document.getElementById('stat-time-big').innerText = "-";
+            document.getElementById('stat-depth').innerText = "-";
+            document.getElementById('stat-nodes').innerText = "-";
+
+            clearHintArrow();
+            renderHistory();
+            renderBoard();
+            checkTurn();
+        }
+
+        // ========= 增強型記譜轉換邏輯 (支援多行疊兵與3~5顆兵卒同列) =========
+        function getMoveNotation(b, move) {
+            const {fromR, fromC, toR, toC} = move;
+            const p = b[fromR][fromC];
+            const side = Math.sign(p);
+            const type = Math.abs(p);
+            const isRed = side === RED;
+            const redCols = ["九","八","七","六","五","四","三","二","一"];
+            const blackCols = ["1","2","3","4","5","6","7","8","9"];
+            const redDist = ["","一","二","三","四","五","六","七","八","九"];
+            const blackDist = ["","1","2","3","4","5","6","7","8","9"];
+            const names = isRed ? ['帥','仕','相','傌','俥','炮','兵'] : ['將','士','象','馬','車','砲','卒'];
+            const pName = names[type - 1];
+
+            let sameColPieces = [];
+            for(let r=0; r<10; r++) { 
+                if(b[r][fromC] === p) sameColPieces.push(r); 
+            }
+            
+            let multiColStackedPawns = false;
+            if (type === P) {
+                let stackedColsCount = 0;
+                for (let c = 0; c < 9; c++) {
+                    let count = 0;
+                    for (let r = 0; r < 10; r++) {
+                        if (b[r][c] === p) count++;
+                    }
+                    if (count >= 2) stackedColsCount++;
+                }
+                if (stackedColsCount >= 2) {
+                    multiColStackedPawns = true;
+                }
+            }
+
+            let prefix = pName + (isRed ? redCols[fromC] : blackCols[fromC]);
+            
+            if (sameColPieces.length >= 2) {
+                let sortedRows = [...sameColPieces].sort((a, b) => isRed ? a - b : b - a);
+                let idx = sortedRows.indexOf(fromR);
+                let prefixChar = "";
+                
+                if (sameColPieces.length === 2) {
+                    prefixChar = (idx === 0) ? "前" : "後";
+                } else if (sameColPieces.length === 3) {
+                    if (idx === 0) prefixChar = "前";
+                    else if (idx === 1) prefixChar = "中";
+                    else prefixChar = "後";
+                } else {
+                    if (idx === 0) prefixChar = "前";
+                    else if (idx === sameColPieces.length - 1) prefixChar = "後";
+                    else prefixChar = ["", "二", "三", "四", "五"][idx];
+                }
+
+                if (multiColStackedPawns) {
+                    prefix = prefixChar + (isRed ? redCols[fromC] : blackCols[fromC]);
+                } else {
+                    prefix = prefixChar + pName;
+                }
+            }
+
+            let dir = "";
+            if(toR === fromR) dir = "平";
+            else if (isRed) dir = toR < fromR ? "進" : "退";
+            else dir = toR > fromR ? "進" : "退";
+
+            let valStr = "";
+            const isStraight = (type === R || type === C || type === K || type === P);
+            if (dir === "平" || !isStraight) {
+                valStr = isRed ? redCols[toC] : blackCols[toC]; 
+            } else {
+                let dist = Math.abs(toR - fromR);
+                valStr = isRed ? redDist[dist] : blackDist[dist]; 
+            }
+            return prefix + dir + valStr;
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('history-list');
+            if (moveNotations.length === 0) {
+                container.innerHTML = `<div style="color:var(--text-muted); text-align:center; padding-top:20px;">對局尚未開始</div>`;
+                return;
+            }
+            container.innerHTML = '';
+            for(let i = 0; i < moveNotations.length; i += 2) {
+                const round = Math.floor(i / 2) + 1;
+                const redMove = moveNotations[i];
+                const blackMove = moveNotations[i+1] || '';
+                
+                const isRedSandbox = isSandboxMode && i >= sandboxBaseHistoryLength;
+                const isBlkSandbox = isSandboxMode && (i+1) >= sandboxBaseHistoryLength;
+
+                const redClass = isRedSandbox ? "h-red sandbox-text" : "h-red";
+                const blkClass = isBlkSandbox ? "h-blk sandbox-text" : "h-blk";
+
+                const rPrefix = isRedSandbox ? "📝 " : "";
+                const bPrefix = isBlkSandbox && blackMove ? "📝 " : "";
+
+                const div = document.createElement('div');
+                div.className = "history-item";
+                div.innerHTML = `
+                    <span class="h-num">${round}.</span>
+                    <span class="${redClass}">${rPrefix}${redMove}</span>
+                    <span class="${blkClass}">${bPrefix}${blackMove}</span>
+                `;
+                container.appendChild(div);
+            }
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function renderBoard() {
+            boardGrid.innerHTML = '';
+            
+            let renderPerspective = getRenderPerspective();
+
+            for (let visualRow = 0; visualRow < 10; visualRow++) {
+                for (let visualCol = 0; visualCol < 9; visualCol++) {
+                    const r = renderPerspective === RED ? visualRow : 9 - visualRow;
+                    const c = renderPerspective === RED ? visualCol : 8 - visualCol;
+                    const cell = document.createElement('div');
+                    cell.className = "cell";
+
+                    if (lastMove && ((lastMove.fromR === r && lastMove.fromC === c) || (lastMove.toR === r && lastMove.toC === c))) {
+                        cell.classList.add('highlight');
+                    }
+
+                    const val = board[r][c];
+                    if (val !== EMPTY) {
+                        const pieceSide = val > 0 ? RED : BLACK;
+                        const pieceType = Math.abs(val);
+                        const piece = document.createElement('div');
+                        piece.className = `piece ${pieceSide === RED ? 'red' : 'black'}`;
+                        
+                        let text = PIECE_NAMES[pieceSide][pieceType];
+                        
+                        if (gameMode === 'PVP' && pvpStyle === 'FACING' && pieceSide === BLACK) {
+                            piece.innerHTML = `<span style="transform: rotate(180deg); display: flex; align-items:center; justify-content:center; width:100%; height:100%;">${text}</span>`;
+                        } else {
+                            piece.innerText = text;
+                        }
+                        
+                        if (selectedCell && selectedCell.r === r && selectedCell.c === c) {
+                            piece.classList.add('selected');
+                        }
+                        cell.appendChild(piece);
+                    }
+
+                    const isTarget = validMoves.some(m => m.toR === r && m.toC === c);
+                    if (isTarget) {
+                        const hint = document.createElement('div');
+                        hint.className = val === EMPTY ? "hint-dot" : "hint-capture";
+                        cell.appendChild(hint);
+                    }
+
+                    cell.addEventListener('click', () => handleCellClick(r, c));
+                    boardGrid.appendChild(cell);
+                }
+            }
+            
+            updateHintArrow();
+        }
+
+        function handleCellClick(r, c) {
+            if (isGameOver || isAiThinking) return;
+            
+            const expectedSide = isSandboxMode ? currentTurn : (gameMode === 'PVP' ? currentTurn : playerColor);
+            
+            if (!isSandboxMode && gameMode === 'AI' && currentTurn !== playerColor) return;
+            
+            const val = board[r][c];
+            const isOwnPiece = val !== EMPTY && Math.sign(val) === expectedSide;
+
+            if (isOwnPiece) {
+                if (selectedCell && selectedCell.r === r && selectedCell.c === c) {
+                    selectedCell = null;
+                    validMoves = [];
+                    renderBoard();
+                } else {
+                    selectedCell = { r, c };
+                    validMoves = getFilteredLegalMoves(board, r, c);
+                    renderBoard();
+                }
+            } else if (selectedCell) {
+                const move = validMoves.find(m => m.toR === r && m.toC === c);
+                if (move) {
+                    executeMove(selectedCell.r, selectedCell.c, r, c);
+                } else {
+                    selectedCell = null;
+                    validMoves = [];
+                    renderBoard();
+                }
+            }
+        }
+
+        function executeMove(fromR, fromC, toR, toC) {
+            if (!isSandboxMode && gameMode === 'AI') {
+                if (currentTurn === playerColor) {
+                    aiBlacklist = [];
+                    canForceChange = false;
+                } else {
+                    canForceChange = true;
+                }
+            }
+
+            const captured = board[toR][toC];
+            const notation = getMoveNotation(board, {fromR, fromC, toR, toC});
+            moveNotations.push(notation);
+
+            history.push({ fromR, fromC, toR, toC, captured, boardState: board.map(row => [...row]) });
+            
+            const pIdx = getPieceIdx(board[fromR][fromC]);
+            const cIdx = getPieceIdx(captured);
+            currentZobristKey ^= ZOBRIST[pIdx*90 + fromR*9 + fromC];
+            currentZobristKey ^= ZOBRIST[pIdx*90 + toR*9 + toC];
+            currentZobristKey ^= ZOBRIST_TURN; 
+            
+            currentEvalScore += getMoveScoreDiff(board, {fromR, fromC, toR, toC});
+
+            if (cIdx !== 0) currentZobristKey ^= ZOBRIST[cIdx*90 + toR*9 + toC];
+
+            gameHistoryZobrist.push(currentZobristKey); 
+
+            board[toR][toC] = board[fromR][fromC];
+            board[fromR][fromC] = EMPTY;
+            lastMove = { fromR, fromC, toR, toC };
+            
+            selectedCell = null;
+            validMoves = [];
+            currentTurn = -currentTurn;
+            
+            renderHistory();
+            renderBoard();
+            checkTurn();
+        }
+
+        function checkTurn() {
+            updateBtnStates();
+            
+            let moves = getAllLegalMoves(board, currentTurn);
+            
+            if (!isSandboxMode && gameMode === 'AI' && currentTurn !== playerColor) {
+                moves = moves.filter(m => !aiBlacklist.some(b => b.fromR === m.fromR && b.fromC === m.fromC && b.toR === m.toR && b.toC === m.toC));
+            }
+
+            const inCheck = isKingInCheckPos(board, currentTurn, findKing(board, currentTurn).r, findKing(board, currentTurn).c);
+
+            const rCard = document.getElementById('red-card');
+            const bCard = document.getElementById('black-card');
+            if (currentTurn === RED) {
+                rCard.classList.add('active'); bCard.classList.remove('active');
+            } else {
+                bCard.classList.add('active'); rCard.classList.remove('active');
+            }
+
+            if (moves.length === 0) {
+                if (!isSandboxMode && gameMode === 'AI' && currentTurn !== playerColor && aiBlacklist.length > 0) {
+                    showModal("AI 的合法走法皆已被黑名單禁用！是否強制讓 AI 認輸？\n(取消則清空黑名單並重新計算)", true, () => {
+                        isGameOver = true;
+                        updateBtnStates();
+                        clearHintArrow();
+                        turnStatus.innerText = "AI 無路可走！玩家獲勝";
+                        turnStatus.classList.add('check');
+                        statusPing.classList.add('hidden');
+                        setTimeout(() => showModal("AI 已認輸，玩家獲勝！", false), 300);
+                    }, () => {
+                        aiBlacklist = [];
+                        checkTurn(); 
+                    });
+                    return;
+                }
+
+                isGameOver = true;
+                updateBtnStates();
+                clearHintArrow();
+                const msg = inCheck ? "絕殺！" : "欠行！";
+                turnStatus.innerText = msg + (currentTurn === RED ? "黑方勝" : "紅方勝");
+                turnStatus.classList.add('check');
+                statusPing.classList.add('hidden');
+                setTimeout(() => showModal(`${msg} ${currentTurn === RED ? "黑方獲勝" : "紅方獲勝"}`, false), 300);
+                return;
+            }
+
+            let turnText = "";
+            if (isSandboxMode) {
+                turnText = (currentTurn === RED) ? "推演模式 (紅方走)" : "推演模式 (黑方走)";
+            } else if (gameMode === 'PVP') {
+                turnText = (currentTurn === RED) ? "紅方 思考中" : "黑方 思考中";
+            } else {
+                if (currentTurn === RED) turnText = (playerColor === RED) ? "紅方(玩家) 思考中" : "紅方(電腦) 思考中";
+                else turnText = (playerColor === BLACK) ? "黑方(玩家) 思考中" : "黑方(電腦) 思考中";
+            }
+
+            if (inCheck) {
+                turnStatus.innerText = "將軍！" + turnText;
+                turnStatus.classList.add('check');
+            } else {
+                turnStatus.innerText = turnText;
+                turnStatus.classList.remove('check');
+            }
+
+            if (isSandboxMode || gameMode === 'PVP') {
+                statusPing.classList.add('hidden');
+            } else {
+                statusPing.classList.remove('hidden');
+            }
+
+            if (!isSandboxMode && gameMode === 'AI' && currentTurn !== playerColor) {
+                setTimeout(runAiTurn, 50);
+            }
+        }
+
+        // O(1) 王位快檢
+        function findKing(b, side) {
+            for (let r = 0; r < 10; r++) {
+                for (let c = 0; c < 9; c++) {
+                    if (b[r][c] === side * K) return {r, c};
+                }
+            }
+            return {r: -1, c: -1};
+        }
+
+        function isKingInCheckPos(b, side, kr, kc) {
+            if (kr === -1) return false; 
+            const enemy = -side;
+            
+            const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+            for (let [dr, dc] of dirs) {
+                let r = kr + dr, c = kc + dc;
+                let piecesInBetween = 0;
+                let distance = 1;
+                while (r >= 0 && r < 10 && c >= 0 && c < 9) {
+                    const p = b[r][c];
+                    if (p !== EMPTY) {
+                        if (Math.sign(p) === enemy) {
+                            const type = Math.abs(p);
+                            if (piecesInBetween === 0) {
+                                if (type === R) return true;
+                                if (type === K && dc === 0) return true; 
+                                if (type === P && distance === 1) {
+                                    if (enemy === RED) { 
+                                        if (dr === 1 && dc === 0) return true; 
+                                        if (dr === 0 && r <= 4) return true; // 修復：紅兵橫向將軍必須過河
+                                    } else { 
+                                        if (dr === -1 && dc === 0) return true; 
+                                        if (dr === 0 && r >= 5) return true; // 修復：黑卒橫向將軍必須過河
+                                    }
+                                }
+                            } else if (piecesInBetween === 1) {
+                                if (type === C) return true; 
+                            }
+                        }
+                        piecesInBetween++;
+                    }
+                    r += dr; c += dc;
+                    distance++;
+                }
+            }
+
+            const horseJumps = [
+                { r: -2, c: -1, br: -1, bc: 0 }, { r: -2, c: 1, br: -1, bc: 0 },
+                { r: 2, c: -1, br: 1, bc: 0 },   { r: 2, c: 1, br: 1, bc: 0 },
+                { r: -1, c: -2, br: 0, bc: -1 }, { r: -1, c: 2, br: 0, bc: 1 },
+                { r: 1, c: -2, br: 0, bc: -1 },  { r: 1, c: 2, br: 0, bc: 1 }
+            ];
+            for (let j of horseJumps) {
+                const hr = kr + j.r, hc = kc + j.c;
+                if (hr >= 0 && hr < 10 && hc >= 0 && hc < 9) {
+                    if (b[hr][hc] === enemy * H) return true;
+                }
+            }
+            return false;
+        }
+
+        function getAllLegalMoves(b, side) {
+            const moves = [];
+            const kPos = findKing(b, side);
+            if (kPos.r === -1) return moves;
+
+            for (let r = 0; r < 10; r++) {
+                for (let c = 0; c < 9; c++) {
+                    if (Math.sign(b[r][c]) === side) {
+                        const rawMoves = getRawMovesForPiece(b, r, c);
+                        for (let m of rawMoves) {
+                            const captured = b[m.toR][m.toC];
+                            b[m.toR][m.toC] = b[m.fromR][m.fromC];
+                            b[m.fromR][m.fromC] = EMPTY;
+                            
+                            let testKr = kPos.r, testKc = kPos.c;
+                            if (Math.abs(b[m.toR][m.toC]) === K) {
+                                testKr = m.toR; testKc = m.toC;
+                            }
+
+                            if (!isKingInCheckPos(b, side, testKr, testKc)) {
+                                moves.push(m);
+                            }
+
+                            b[m.fromR][m.fromC] = b[m.toR][m.toC];
+                            b[m.toR][m.toC] = captured;
+                        }
+                    }
+                }
+            }
+            return moves;
+        }
+
+        function getFilteredLegalMoves(b, r, c) {
+            const side = Math.sign(b[r][c]);
+            return getAllLegalMoves(b, side).filter(m => m.fromR === r && m.fromC === c);
+        }
+
+        function getRawMovesForPiece(b, r, c) {
+            const piece = b[r][c];
+            if (piece === EMPTY) return [];
+            const side = Math.sign(piece);
+            const type = Math.abs(piece);
+            const rawMoves = [];
+
+            if (type === R) {
+                const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+                for (let [dr, dc] of dirs) {
+                    let nr = r + dr, nc = c + dc;
+                    while (nr >= 0 && nr < 10 && nc >= 0 && nc < 9) {
+                        if (b[nr][nc] === EMPTY) {
+                            rawMoves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+                        } else {
+                            if (Math.sign(b[nr][nc]) !== side) rawMoves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+                            break;
+                        }
+                        nr += dr; nc += dc;
+                    }
+                }
+            } else if (type === H) {
+                const horseMoves = [
+                    { dr: -2, dc: -1, legR: -1, legC: 0 }, { dr: -2, dc: 1, legR: -1, legC: 0 },
+                    { dr: 2, dc: -1, legR: 1, legC: 0 },  { dr: 2, dc: 1, legR: 1, legC: 0 },
+                    { dr: -1, dc: -2, legR: 0, legC: -1 }, { dr: 1, dc: -2, legR: 0, legC: -1 },
+                    { dr: -1, dc: 2, legR: 0, legC: 1 },  { dr: 1, dc: 2, legR: 0, legC: 1 }
+                ];
+                for (let m of horseMoves) {
+                    let nr = r + m.dr, nc = c + m.dc;
+                    let legR = r + m.legR, legC = c + m.legC;
+                    if (nr >= 0 && nr < 10 && nc >= 0 && nc < 9) {
+                        if (b[legR][legC] === EMPTY && Math.sign(b[nr][nc]) !== side) {
+                            rawMoves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+                        }
+                    }
+                }
+            } else if (type === C) {
+                const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+                for (let [dr, dc] of dirs) {
+                    let nr = r + dr, nc = c + dc;
+                    let jumped = false;
+                    while (nr >= 0 && nr < 10 && nc >= 0 && nc < 9) {
+                        if (b[nr][nc] === EMPTY) {
+                            if (!jumped) rawMoves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+                        } else {
+                            if (!jumped) { jumped = true; } 
+                            else {
+                                if (Math.sign(b[nr][nc]) !== side) rawMoves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+                                break;
+                            }
+                        }
+                        nr += dr; nc += dc;
+                    }
+                }
+            } else if (type === E) {
+                const eMoves = [
+                    { dr: -2, dc: -2, eyeR: -1, eyeC: -1 }, { dr: -2, dc: 2, eyeR: -1, eyeC: 1 },
+                    { dr: 2, dc: -2, eyeR: 1, eyeC: -1 },   { dr: 2, dc: 2, eyeR: 1, eyeC: 1 }
+                ];
+                for (let m of eMoves) {
+                    let nr = r + m.dr, nc = c + m.dc;
+                    let eyeR = r + m.eyeR, eyeC = c + m.eyeC;
+                    if (nr >= 0 && nr < 10 && nc >= 0 && nc < 9) {
+                        if ((side === RED && nr >= 5) || (side === BLACK && nr <= 4)) {
+                            if (b[eyeR][eyeC] === EMPTY && Math.sign(b[nr][nc]) !== side) {
+                                rawMoves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+                            }
+                        }
+                    }
+                }
+            } else if (type === A || type === K) {
+                const dirs = type === A ? [[-1,-1],[-1,1],[1,-1],[1,1]] : [[-1,0],[1,0],[0,-1],[0,1]];
+                for (let [dr, dc] of dirs) {
+                    let nr = r + dr, nc = c + dc;
+                    if (nc >= 3 && nc <= 5) {
+                        if ((side === RED && nr >= 7 && nr <= 9) || (side === BLACK && nr >= 0 && nr <= 2)) {
+                            if (Math.sign(b[nr][nc]) !== side) rawMoves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+                        }
+                    }
+                }
+            } else if (type === P) {
+                const fwd = side === RED ? -1 : 1;
+                let nr = r + fwd;
+                if (nr >= 0 && nr < 10 && Math.sign(b[nr][c]) !== side) {
+                    rawMoves.push({ fromR: r, fromC: c, toR: nr, toC: c });
+                }
+                const isCrossed = side === RED ? r <= 4 : r >= 5;
+                if (isCrossed) {
+                    for (let dc of [-1, 1]) {
+                        let nc = c + dc;
+                        if (nc >= 0 && nc < 9 && Math.sign(b[r][nc]) !== side) {
+                            rawMoves.push({ fromR: r, fromC: c, toR: r, toC: nc });
+                        }
+                    }
+                }
+            }
+            return rawMoves;
+        }
+
+        // 增量評估算法 (O(1) 更新分數)
+        function evaluateBoard(b) {
+            let score = 0;
+            for (let r = 0; r < 10; r++) {
+                for (let c = 0; c < 9; c++) {
+                    if (b[r][c] !== EMPTY) {
+                        const side = Math.sign(b[r][c]);
+                        const type = Math.abs(b[r][c]);
+                        score += side * (PIECE_VALUES[type] + getPositionalValue(type, side, r, c));
+                    }
+                }
+            }
+            return score;
+        }
+
+        function getMoveScoreDiff(b, m) {
+            const p = b[m.fromR][m.fromC];
+            const captured = b[m.toR][m.toC];
+            const pSide = Math.sign(p);
+            const pType = Math.abs(p);
+            
+            let diff = 0;
+            diff += pSide * getPositionalValue(pType, pSide, m.toR, m.toC);
+            diff -= pSide * getPositionalValue(pType, pSide, m.fromR, m.fromC);
+            
+            if (captured !== EMPTY) {
+                const cSide = Math.sign(captured);
+                const cType = Math.abs(captured);
+                diff -= cSide * (PIECE_VALUES[cType] + getPositionalValue(cType, cSide, m.toR, m.toC));
+            }
+            return diff;
+        }
+
+        // AI 大腦主核心
+        function runAiTurn() {
+            if (currentTurn === playerColor) return; 
+
+            isAiThinking = true;
+            updateBtnStates();
+            
+            const startTime = performance.now();
+            evaluatedNodes = 0;
+            isSearchAborted = false; 
+
+            // ★ History Table 老化衰減機制：避免前期分數無限疊加污染殘局
+            for (let r1 = 0; r1 < 10; r1++) {
+                for (let c1 = 0; c1 < 9; c1++) {
+                    for (let r2 = 0; r2 < 10; r2++) {
+                        for (let c2 = 0; c2 < 9; c2++) {
+                            historyTable[r1][c1][r2][c2] >>= 1;
+                        }
+                    }
+                }
+            }
+
+            const currentHashStr = hashBoardStr(board, currentTurn);
+            if (OPENING_BOOK.has(currentHashStr)) {
+                let options = OPENING_BOOK.get(currentHashStr).filter(opt => 
+                    !aiBlacklist.some(b => b.fromR === opt.move.fromR && b.fromC === opt.move.fromC && b.toR === opt.move.toR && b.toC === opt.move.toC)
+                );
+                
+                if (options.length > 0) {
+                    let totalWeight = options.reduce((sum, opt) => sum + opt.weight, 0);
+                    let r = Math.random() * totalWeight;
+                    let choiceMove = options[0].move; 
+                    
+                    for (let opt of options) {
+                        r -= opt.weight;
+                        if (r <= 0) {
+                            choiceMove = opt.move;
+                            break;
+                        }
+                    }
+                    
+                    document.getElementById('stat-depth').innerText = `開局庫`;
+                    document.getElementById('stat-nodes').innerText = `0`;
+                    document.getElementById('stat-time-big').innerText = `0.000 秒`;
+                    
+                    setTimeout(() => {
+                        isAiThinking = false;
+                        executeMove(choiceMove.fromR, choiceMove.fromC, choiceMove.toR, choiceMove.toC);
+                    }, 300); 
+                    return;
+                }
+            }
+
+            let moves = getAllLegalMoves(board, aiColor);
+            moves = moves.filter(m => !aiBlacklist.some(b => b.fromR === m.fromR && b.fromC === m.fromC && b.toR === m.toR && b.toC === m.toC));
+
+            if (moves.length === 0) {
+                isAiThinking = false; 
+                updateBtnStates(); 
+                checkTurn(); 
+                return;
+            }
+
+            const rootTtIdx = Number(currentZobristKey & BigInt(TT_SIZE - 1));
+            if (TT_KEY[rootTtIdx] === currentZobristKey && TT_DEPTH[rootTtIdx] >= aiDepth && TT_FLAG[rootTtIdx] === 1) {
+                let tm = TT_MOVE[rootTtIdx];
+                let m = moves.find(x => x.fromR === ((tm>>24)&0xFF) && x.fromC === ((tm>>16)&0xFF) && x.toR === ((tm>>8)&0xFF) && x.toC === (tm&0xFF));
+                if (m) {
+                    document.getElementById('stat-depth').innerText = `記憶體快取 (${TT_DEPTH[rootTtIdx]}層)`;
+                    document.getElementById('stat-nodes').innerText = `記憶體快取`;
+                    document.getElementById('stat-time-big').innerText = `0.000 秒`;
+                    
+                    setTimeout(() => {
+                        isAiThinking = false;
+                        executeMove(m.fromR, m.fromC, m.toR, m.toC);
+                    }, 50);
+                    return;
+                }
+            }
+
+            const deadline = Date.now() + aiMaxTimeMs;
+            let globalBestMove = null;
+            let globalBestScore = aiColor === RED ? -Infinity : Infinity;
+            let depthReached = 0;
+
+            const searchPath = new Map();
+            for (let z of gameHistoryZobrist) {
+                searchPath.set(z, (searchPath.get(z) || 0) + 1);
+            }
+
+            try {
+                for (let d = 1; d <= aiDepth; d++) {
+                    let bestMoveForDepth = null;
+                    let bestScoreForDepth = aiColor === RED ? -Infinity : Infinity;
+                    let currentDepthAborted = false;
+
+                    const ttIdx = Number(currentZobristKey & BigInt(TT_SIZE - 1));
+                    const ttMoveData = (TT_KEY[ttIdx] === currentZobristKey) ? TT_MOVE[ttIdx] : 0;
+                    
+                    moves.sort((m1, m2) => {
+                        let s1 = 0, s2 = 0;
+                        if (ttMoveData && m1.fromR === ((ttMoveData>>24)&0xFF) && m1.fromC === ((ttMoveData>>16)&0xFF) && m1.toR === ((ttMoveData>>8)&0xFF) && m1.toC === (ttMoveData&0xFF)) s1 = 30000;
+                        else if (killerMoves[d] && killerMoves[d][0] && killerMoves[d][0].fromR === m1.fromR && killerMoves[d][0].fromC === m1.fromC && killerMoves[d][0].toR === m1.toR && killerMoves[d][0].toC === m1.toC) s1 = 20000;
+                        else s1 = (board[m1.toR][m1.toC] !== EMPTY) ? 10000 + PIECE_VALUES[Math.abs(board[m1.toR][m1.toC])] : getMoveScoreDiff(board, m1) + (historyTable[m1.fromR][m1.fromC][m1.toR][m1.toC] || 0);
+
+                        if (ttMoveData && m2.fromR === ((ttMoveData>>24)&0xFF) && m2.fromC === ((ttMoveData>>16)&0xFF) && m2.toR === ((ttMoveData>>8)&0xFF) && m2.toC === (ttMoveData&0xFF)) s2 = 30000;
+                        else if (killerMoves[d] && killerMoves[d][0] && killerMoves[d][0].fromR === m2.fromR && killerMoves[d][0].fromC === m2.fromC && killerMoves[d][0].toR === m2.toR && killerMoves[d][0].toC === m2.toC) s2 = 20000;
+                        else s2 = (board[m2.toR][m2.toC] !== EMPTY) ? 10000 + PIECE_VALUES[Math.abs(board[m2.toR][m2.toC])] : getMoveScoreDiff(board, m2) + (historyTable[m2.fromR][m2.fromC][m2.toR][m2.toC] || 0);
+                        
+                        return s2 - s1;
+                    });
+
+                    for (let i = 0; i < moves.length; i++) {
+                        const m = moves[i];
+                        if (Date.now() >= deadline) { isSearchAborted = true; }
+                        if (isSearchAborted) { currentDepthAborted = true; break; }
+
+                        const captured = board[m.toR][m.toC];
+                        const pIdx = getPieceIdx(board[m.fromR][m.fromC]);
+                        const cIdx = getPieceIdx(captured);
+                        
+                        let nextZobrist = currentZobristKey ^ ZOBRIST[pIdx*90 + m.fromR*9 + m.fromC] ^ ZOBRIST[pIdx*90 + m.toR*9 + m.toC] ^ ZOBRIST_TURN;
+                        if (cIdx !== 0) nextZobrist ^= ZOBRIST[cIdx*90 + m.toR*9 + m.toC];
+                        
+                        const nextEvalScore = currentEvalScore + getMoveScoreDiff(board, m);
+                        let score;
+                        let reps = searchPath.get(nextZobrist) || 0;
+
+                        if (reps >= 1) {
+                            board[m.toR][m.toC] = board[m.fromR][m.fromC];
+                            board[m.fromR][m.fromC] = EMPTY;
+                            let oppKPos = findKing(board, -aiColor);
+                            let isCheck = isKingInCheckPos(board, -aiColor, oppKPos.r, oppKPos.c);
+                            board[m.fromR][m.fromC] = board[m.toR][m.toC];
+                            board[m.toR][m.toC] = captured;
+
+                            if (isCheck) {
+                                score = (aiColor === RED) ? -30000 + d : 30000 - d;
+                            } else {
+                                score = 0;
+                            }
+                        } else {
+                            board[m.toR][m.toC] = board[m.fromR][m.fromC];
+                            board[m.fromR][m.fromC] = EMPTY;
+                            searchPath.set(nextZobrist, 1);
+
+                            if (i === 0) {
+                                score = minimax(board, d - 1, -Infinity, Infinity, aiColor !== RED, deadline, -aiColor, searchPath, false, nextZobrist, nextEvalScore);
+                            } else {
+                                if (aiColor === RED) {
+                                    score = minimax(board, d - 1, bestScoreForDepth, bestScoreForDepth + 1, false, deadline, -aiColor, searchPath, false, nextZobrist, nextEvalScore);
+                                    if (score > bestScoreForDepth && score < Infinity) {
+                                        score = minimax(board, d - 1, score, Infinity, false, deadline, -aiColor, searchPath, false, nextZobrist, nextEvalScore); 
+                                    }
+                                } else {
+                                    score = minimax(board, d - 1, bestScoreForDepth - 1, bestScoreForDepth, true, deadline, -aiColor, searchPath, false, nextZobrist, nextEvalScore);
+                                    if (score < bestScoreForDepth && score > -Infinity) {
+                                        score = minimax(board, d - 1, -Infinity, score, true, deadline, -aiColor, searchPath, false, nextZobrist, nextEvalScore); 
+                                    }
+                                }
+                            }
+                            
+                            searchPath.set(nextZobrist, 0); 
+                            board[m.fromR][m.fromC] = board[m.toR][m.toC];
+                            board[m.toR][m.toC] = captured;
+                        }
+
+                        if (isSearchAborted) { currentDepthAborted = true; break; }
+
+                        if (aiColor === RED) {
+                            if (score > bestScoreForDepth) {
+                                bestScoreForDepth = score; bestMoveForDepth = m;
+                            }
+                        } else {
+                            if (score < bestScoreForDepth) {
+                                bestScoreForDepth = score; bestMoveForDepth = m;
+                            }
+                        }
+                    }
+
+                    if (currentDepthAborted) break;
+
+                    if (bestMoveForDepth) {
+                        globalBestMove = bestMoveForDepth;
+                        globalBestScore = bestScoreForDepth;
+                        depthReached = d;
+                        
+                        TT_KEY[ttIdx] = currentZobristKey;
+                        TT_MOVE[ttIdx] = (globalBestMove.fromR << 24) | (globalBestMove.fromC << 16) | (globalBestMove.toR << 8) | globalBestMove.toC;
+                        TT_DEPTH[ttIdx] = d;
+                        TT_SCORE[ttIdx] = globalBestScore;
+                        TT_FLAG[ttIdx] = 1; 
+                    }
+                }
+            } finally {
+                if (!globalBestMove) { globalBestMove = moves[0]; depthReached = 1; }
+
+                const endTime = performance.now();
+                
+                document.getElementById('stat-depth').innerText = `${depthReached} / ${aiDepth} 層`;
+                document.getElementById('stat-nodes').innerText = evaluatedNodes.toLocaleString();
+                
+                const timeInSeconds = ((endTime - startTime) / 1000).toFixed(3);
+                document.getElementById('stat-time-big').innerText = `${timeInSeconds} 秒`;
+
+                isAiThinking = false;
+                executeMove(globalBestMove.fromR, globalBestMove.fromC, globalBestMove.toR, globalBestMove.toC);
+            }
+        }
+
+        function quiescence(b, alpha, beta, isMaximizing, deadline, side, qDepth, evalScore) {
+            if (isSearchAborted) return 0;
+            if ((evaluatedNodes & 1023) === 0 && Date.now() >= deadline) {
+                isSearchAborted = true; return 0;
+            }
+            evaluatedNodes++;
+
+            let standPat = evalScore;
+            if (qDepth >= 5) return standPat; 
+
+            if (isMaximizing) {
+                if (standPat >= beta) return beta;
+                if (alpha < standPat) alpha = standPat;
+            } else {
+                if (standPat <= alpha) return alpha;
+                if (beta > standPat) beta = standPat;
+            }
+
+            const captureMoves = getAllLegalMoves(b, side).filter(m => b[m.toR][m.toC] !== EMPTY);
+            if (captureMoves.length === 0) return standPat;
+
+            captureMoves.sort((m1, m2) => PIECE_VALUES[Math.abs(b[m2.toR][m2.toC])] - PIECE_VALUES[Math.abs(b[m1.toR][m1.toC])]);
+
+            if (isMaximizing) {
+                let maxEval = standPat;
+                for (let m of captureMoves) {
+                    const captured = b[m.toR][m.toC];
+                    const nextEvalScore = evalScore + getMoveScoreDiff(b, m);
+                    
+                    b[m.toR][m.toC] = b[m.fromR][m.fromC];
+                    b[m.fromR][m.fromC] = EMPTY;
+
+                    const evalVal = quiescence(b, alpha, beta, false, deadline, -side, qDepth + 1, nextEvalScore);
+
+                    b[m.fromR][m.fromC] = b[m.toR][m.toC];
+                    b[m.toR][m.toC] = captured;
+                    if (isSearchAborted) return 0;
+
+                    if (evalVal > maxEval) maxEval = evalVal;
+                    if (evalVal > alpha) alpha = evalVal;
+                    if (beta <= alpha) break;
+                }
+                return maxEval;
+            } else {
+                let minEval = standPat;
+                for (let m of captureMoves) {
+                    const captured = b[m.toR][m.toC];
+                    const nextEvalScore = evalScore + getMoveScoreDiff(b, m);
+
+                    b[m.toR][m.toC] = b[m.fromR][m.fromC];
+                    b[m.fromR][m.fromC] = EMPTY;
+
+                    const evalVal = quiescence(b, alpha, beta, true, deadline, -side, qDepth + 1, nextEvalScore);
+
+                    b[m.fromR][m.fromC] = b[m.toR][m.toC];
+                    b[m.toR][m.toC] = captured;
+                    if (isSearchAborted) return 0;
+
+                    if (evalVal < minEval) minEval = evalVal;
+                    if (evalVal < beta) beta = evalVal;
+                    if (beta <= alpha) break;
+                }
+                return minEval;
+            }
+        }
+
+        // Minimax 核心
+        function minimax(b, depth, alpha, beta, isMaximizing, deadline, side, searchPath, isNullMove, zobristKey, evalScore) {
+            if (isSearchAborted) return 0;
+            if ((evaluatedNodes & 1023) === 0 && Date.now() >= deadline) {
+                isSearchAborted = true; return 0;
+            }
+            evaluatedNodes++;
+
+            const ttIdx = Number(zobristKey & BigInt(TT_SIZE - 1));
+            let ttMoveData = 0;
+            if (TT_KEY[ttIdx] === zobristKey) {
+                ttMoveData = TT_MOVE[ttIdx];
+                if (TT_DEPTH[ttIdx] >= depth) {
+                    const flag = TT_FLAG[ttIdx];
+                    const score = TT_SCORE[ttIdx];
+                    if (flag === 1) return score; 
+                    if (flag === 2 && score <= alpha) return alpha; 
+                    if (flag === 3 && score >= beta) return beta; 
+                }
+            }
+            
+            const kPos = findKing(b, side);
+            let inCheck = isKingInCheckPos(b, side, kPos.r, kPos.c);
+
+            // ★ Null Move 欠行保護：確保當前局勢穩固才進行空步剪枝
+            const isSafeToNullMove = isMaximizing ? (evalScore >= beta) : (evalScore <= alpha);
+
+            if (!isNullMove && !inCheck && depth >= 3 && isSafeToNullMove) {
+                let evalVal;
+                let nullZobrist = zobristKey ^ ZOBRIST_TURN; 
+                if (isMaximizing) {
+                    evalVal = minimax(b, depth - 3, alpha, beta, false, deadline, -side, searchPath, true, nullZobrist, evalScore);
+                    if (evalVal >= beta) return beta;
+                } else {
+                    evalVal = minimax(b, depth - 3, alpha, beta, true, deadline, -side, searchPath, true, nullZobrist, evalScore);
+                    if (evalVal <= alpha) return alpha;
+                }
+            }
+
+            if (depth <= 0) {
+                if (!inCheck || depth <= -3) { 
+                    return quiescence(b, alpha, beta, isMaximizing, deadline, side, 0, evalScore);
+                }
+            }
+
+            const moves = getAllLegalMoves(b, side);
+            if (moves.length === 0) {
+                return isMaximizing ? -20000 - depth : 20000 + depth;
+            }
+
+            moves.sort((m1, m2) => {
+                let s1 = 0, s2 = 0;
+                if (ttMoveData && m1.fromR === ((ttMoveData>>24)&0xFF) && m1.fromC === ((ttMoveData>>16)&0xFF) && m1.toR === ((ttMoveData>>8)&0xFF) && m1.toC === (ttMoveData&0xFF)) s1 = 30000;
+                else if (killerMoves[depth] && killerMoves[depth][0] && killerMoves[depth][0].fromR === m1.fromR && killerMoves[depth][0].fromC === m1.fromC && killerMoves[depth][0].toR === m1.toR && killerMoves[depth][0].toC === m1.toC) s1 = 20000;
+                else s1 = (b[m1.toR][m1.toC] !== EMPTY) ? 10000 + PIECE_VALUES[Math.abs(b[m1.toR][m1.toC])] : getMoveScoreDiff(b, m1) + (historyTable[m1.fromR][m1.fromC][m1.toR][m1.toC] || 0);
+
+                if (ttMoveData && m2.fromR === ((ttMoveData>>24)&0xFF) && m2.fromC === ((ttMoveData>>16)&0xFF) && m2.toR === ((ttMoveData>>8)&0xFF) && m2.toC === (ttMoveData&0xFF)) s2 = 30000;
+                else if (killerMoves[depth] && killerMoves[depth][0] && killerMoves[depth][0].fromR === m2.fromR && killerMoves[depth][0].fromC === m2.fromC && killerMoves[depth][0].toR === m2.toR && killerMoves[depth][0].toC === m2.toC) s2 = 20000;
+                else s2 = (b[m2.toR][m2.toC] !== EMPTY) ? 10000 + PIECE_VALUES[Math.abs(b[m2.toR][m2.toC])] : getMoveScoreDiff(b, m2) + (historyTable[m2.fromR][m2.fromC][m2.toR][m2.toC] || 0);
+                
+                return s2 - s1;
+            });
+            
+            let originalAlpha = alpha;
+            let originalBeta = beta;
+            let bestMove = null;
+
+            if (isMaximizing) {
+                let maxEval = -Infinity;
+                for (let i = 0; i < moves.length; i++) {
+                    const m = moves[i];
+                    const captured = b[m.toR][m.toC];
+                    const pIdx = getPieceIdx(b[m.fromR][m.fromC]);
+                    const cIdx = getPieceIdx(captured);
+                    
+                    let nextZobrist = zobristKey ^ ZOBRIST[pIdx*90 + m.fromR*9 + m.fromC] ^ ZOBRIST[pIdx*90 + m.toR*9 + m.toC] ^ ZOBRIST_TURN;
+                    if (cIdx !== 0) nextZobrist ^= ZOBRIST[cIdx*90 + m.toR*9 + m.toC];
+                    
+                    const nextEvalScore = evalScore + getMoveScoreDiff(b, m);
+                    let reps = searchPath.get(nextZobrist) || 0;
+                    let evalVal;
+
+                    if (reps >= 1) {
+                        if (side === aiColor) {
+                            b[m.toR][m.toC] = b[m.fromR][m.fromC];
+                            b[m.fromR][m.fromC] = EMPTY;
+                            let oppKPos = findKing(b, -side);
+                            let isCheck = isKingInCheckPos(b, -side, oppKPos.r, oppKPos.c);
+                            b[m.fromR][m.fromC] = b[m.toR][m.toC];
+                            b[m.toR][m.toC] = captured;
+
+                            if (isCheck) {
+                                evalVal = (aiColor === RED) ? -30000 + depth : 30000 - depth;
+                            } else {
+                                evalVal = 0; 
+                            }
+                        } else {
+                            evalVal = 0;
+                        }
+                    } else {
+                        b[m.toR][m.toC] = b[m.fromR][m.fromC];
+                        b[m.fromR][m.fromC] = EMPTY;
+                        searchPath.set(nextZobrist, 1);
+                        
+                        if (depth >= 3 && i >= 4 && !inCheck && captured === EMPTY) {
+                            evalVal = minimax(b, depth - 2, alpha, alpha + 1, false, deadline, -side, searchPath, false, nextZobrist, nextEvalScore);
+                            if (evalVal > alpha && evalVal < beta) {
+                                evalVal = minimax(b, depth - 1, alpha, beta, false, deadline, -side, searchPath, false, nextZobrist, nextEvalScore);
+                            }
+                        } else if (i === 0) {
+                            evalVal = minimax(b, depth - 1, alpha, beta, false, deadline, -side, searchPath, false, nextZobrist, nextEvalScore);
+                        } else {
+                            evalVal = minimax(b, depth - 1, alpha, alpha + 1, false, deadline, -side, searchPath, false, nextZobrist, nextEvalScore);
+                            if (evalVal > alpha && evalVal < beta) {
+                                evalVal = minimax(b, depth - 1, alpha, beta, false, deadline, -side, searchPath, false, nextZobrist, nextEvalScore);
+                            }
+                        }
+                        
+                        searchPath.set(nextZobrist, 0); 
+                        b[m.fromR][m.fromC] = b[m.toR][m.toC];
+                        b[m.toR][m.toC] = captured;
+                    }
+
+                    if (isSearchAborted) { return 0; }
+
+                    if (evalVal > maxEval) {
+                        maxEval = evalVal;
+                        bestMove = m;
+                    }
+                    if (evalVal > alpha) alpha = evalVal;
+                    if (beta <= alpha) {
+                        if (captured === EMPTY && depth > 0) {
+                            historyTable[m.fromR][m.fromC][m.toR][m.toC] += depth * depth;
+                            if (!killerMoves[depth]) killerMoves[depth] = [];
+                            if (killerMoves[depth][0] !== m) killerMoves[depth][0] = m;
+                        }
+                        break; 
+                    }
+                }
+                
+                if (!isSearchAborted) {
+                    TT_KEY[ttIdx] = zobristKey; TT_DEPTH[ttIdx] = depth; TT_SCORE[ttIdx] = maxEval;
+                    if (bestMove) TT_MOVE[ttIdx] = (bestMove.fromR << 24) | (bestMove.fromC << 16) | (bestMove.toR << 8) | bestMove.toC;
+                    if (maxEval <= originalAlpha) TT_FLAG[ttIdx] = 2; 
+                    else if (maxEval >= beta) TT_FLAG[ttIdx] = 3; 
+                    else TT_FLAG[ttIdx] = 1; 
+                }
+                return maxEval;
+            } else {
+                let minEval = Infinity;
+                for (let i = 0; i < moves.length; i++) {
+                    const m = moves[i];
+                    const captured = b[m.toR][m.toC];
+                    const pIdx = getPieceIdx(b[m.fromR][m.fromC]);
+                    const cIdx = getPieceIdx(captured);
+                    
+                    let nextZobrist = zobristKey ^ ZOBRIST[pIdx*90 + m.fromR*9 + m.fromC] ^ ZOBRIST[pIdx*90 + m.toR*9 + m.toC] ^ ZOBRIST_TURN;
+                    if (cIdx !== 0) nextZobrist ^= ZOBRIST[cIdx*90 + m.toR*9 + m.toC];
+
+                    const nextEvalScore = evalScore + getMoveScoreDiff(b, m);
+                    let reps = searchPath.get(nextZobrist) || 0;
+                    let evalVal;
+
+                    if (reps >= 1) {
+                        if (side === aiColor) {
+                            b[m.toR][m.toC] = b[m.fromR][m.fromC];
+                            b[m.fromR][m.fromC] = EMPTY;
+                            let oppKPos = findKing(b, -side);
+                            let isCheck = isKingInCheckPos(b, -side, oppKPos.r, oppKPos.c);
+                            b[m.fromR][m.fromC] = b[m.toR][m.toC];
+                            b[m.toR][m.toC] = captured;
+
+                            if (isCheck) {
+                                evalVal = (aiColor === RED) ? -30000 + depth : 30000 - depth;
+                            } else {
+                                evalVal = 0;
+                            }
+                        } else {
+                            evalVal = 0;
+                        }
+                    } else {
+                        b[m.toR][m.toC] = b[m.fromR][m.fromC];
+                        b[m.fromR][m.fromC] = EMPTY;
+                        searchPath.set(nextZobrist, 1);
+                        
+                        if (depth >= 3 && i >= 4 && !inCheck && captured === EMPTY) {
+                            evalVal = minimax(b, depth - 2, beta - 1, beta, true, deadline, -side, searchPath, false, nextZobrist, nextEvalScore);
+                            if (evalVal > alpha && evalVal < beta) {
+                                evalVal = minimax(b, depth - 1, alpha, beta, true, deadline, -side, searchPath, false, nextZobrist, nextEvalScore);
+                            }
+                        } else if (i === 0) {
+                            evalVal = minimax(b, depth - 1, alpha, beta, true, deadline, -side, searchPath, false, nextZobrist, nextEvalScore);
+                        } else {
+                            evalVal = minimax(b, depth - 1, beta - 1, beta, true, deadline, -side, searchPath, false, nextZobrist, nextEvalScore);
+                            if (evalVal < beta && evalVal > alpha) {
+                                evalVal = minimax(b, depth - 1, alpha, beta, true, deadline, -side, searchPath, false, nextZobrist, nextEvalScore);
+                            }
+                        }
+                        
+                        searchPath.set(nextZobrist, 0);
+                        b[m.fromR][m.fromC] = b[m.toR][m.toC];
+                        b[m.toR][m.toC] = captured;
+                    }
+
+                    if (isSearchAborted) { return 0; }
+
+                    if (evalVal < minEval) {
+                        minEval = evalVal;
+                        bestMove = m;
+                    }
+                    if (evalVal < beta) beta = evalVal;
+                    if (beta <= alpha) {
+                        if (captured === EMPTY && depth > 0) {
+                            historyTable[m.fromR][m.fromC][m.toR][m.toC] += depth * depth;
+                            if (!killerMoves[depth]) killerMoves[depth] = [];
+                            if (killerMoves[depth][0] !== m) killerMoves[depth][0] = m;
+                        }
+                        break;
+                    }
+                }
+
+                let shouldReplace = (TT_KEY[ttIdx] !== zobristKey) || (depth >= TT_DEPTH[ttIdx]);
+                if (shouldReplace && !isSearchAborted) {
+                    TT_KEY[ttIdx] = zobristKey; TT_DEPTH[ttIdx] = depth; TT_SCORE[ttIdx] = minEval;
+                    if (bestMove) TT_MOVE[ttIdx] = (bestMove.fromR << 24) | (bestMove.fromC << 16) | (bestMove.toR << 8) | bestMove.toC;
+                    if (minEval >= originalBeta) TT_FLAG[ttIdx] = 3; 
+                    else if (minEval <= alpha) TT_FLAG[ttIdx] = 2; 
+                    else TT_FLAG[ttIdx] = 1; 
+                }
+                return minEval;
+            }
+        }
+    </script>
+</body>
+</html>

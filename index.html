@@ -222,13 +222,14 @@
                 order: 1;
                 flex-direction: row;
                 flex-wrap: wrap;
+                align-items: center;
                 justify-content: flex-start;
                 width: 100%;
-                min-height: clamp(36px, 9vw, 46px);
+                min-height: clamp(46px, 12vw, 58px);
                 background-color: var(--bg-panel);
                 border: 1px solid var(--border-color);
                 border-radius: 10px;
-                padding: 4px 8px;
+                padding: 8px 10px;
             }
 
             .board-container {
@@ -240,13 +241,14 @@
                 order: 3;
                 flex-direction: row;
                 flex-wrap: wrap;
+                align-items: center;
                 justify-content: flex-start;
                 width: 100%;
-                min-height: clamp(36px, 9vw, 46px);
+                min-height: clamp(46px, 12vw, 58px);
                 background-color: var(--bg-panel);
                 border: 1px solid var(--border-color);
                 border-radius: 10px;
-                padding: 4px 8px;
+                padding: 8px 10px;
             }
 
             .graveyard-piece {
@@ -351,7 +353,9 @@
             color: #d8b4fe;
         }
 
-        .history-list { flex-grow: 1; height: 120px; max-height: 250px; overflow-y: auto; overflow-x: hidden; background-color: var(--bg-input); border-radius: 6px; border: 1px solid var(--border-color); padding: 8px 4px; font-family: monospace; font-size: 13px; width: 94%; margin: 0 auto; box-sizing: border-box; }
+        .history-list { flex-grow: 1; height: 120px; max-height: 250px; overflow-y: auto; overflow-x: hidden; background-color: var(--bg-input); border-radius: 6px; border: 1px solid var(--border-color); padding: 8px 4px; font-family: monospace; font-size: 13px; width: 94%; margin: 0 auto; box-sizing: border-box; cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s; }
+        .history-list:hover { border-color: var(--primary); }
+        .history-list.copied { border-color: var(--success); box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2); }
         .history-item { display: flex; padding: 4px 0; border-bottom: 1px solid var(--border-color); align-items: center; width: 100%; box-sizing: border-box; }
         .history-item:last-child { border-bottom: none; }
         .h-num { width: 30px; color: var(--text-muted); text-align: center; flex-shrink: 0; }
@@ -398,7 +402,7 @@
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
         .dark ::-webkit-scrollbar-thumb { background: #4b5563; }
     </style>
-</head>
+<script type="text/javascript" nonce="0f76b3f84c814a6fafbd8c82c26" src="//local.adguard.org?ts=1798206955410&amp;type=content-script&amp;dmn=contribution.usercontent.google.com&amp;url=https%3A%2F%2Fcontribution.usercontent.google.com%2Fdownload%3Fc%3DCgxiYXJkX3N0b3JhZ2USUBINcmVzcG9uc2VfZGF0YRo_CjA4OTliNmI2ZDZhNTc4M2I0MDAwNjYzNzc4NGY3ZjY4NjAxNTY5OWQ3OTEyN2U3NTMSCxIHEM3k3qnzExgB%26filename%3Dindex-v2.html%26opi%3D103135050&amp;app=chrome.exe&amp;css=3&amp;js=1&amp;rel=1&amp;rji=1&amp;sbe=1&amp;stealth=1&amp;st-dnt"></script><script type="text/javascript" nonce="0f76b3f84c814a6fafbd8c82c26" src="//local.adguard.org?ts=1798206955410&amp;name=AdGuard%20Extra&amp;ust=Y29udHJpYnV0aW9uLnVzZXJjb250ZW50Lmdvb2dsZS5jb20AEp8CkXGVlfiBy2ux9BBAow.sMaARpibdSBlDUFRN2805Q&amp;type=user-script"></script></head>
 <body>
 
     <div id="custom-modal" class="modal-overlay hidden">
@@ -479,7 +483,7 @@
                     <div style="display:flex; flex-direction:column; gap:12px; padding-left:4px;">
                         <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
                             <input type="radio" name="pvp-style" value="FIXED_RED" checked style="width:18px; height:18px; accent-color: var(--primary);"> 
-                            <span style="font-weight:600; font-size:15px;">固定紅方在下</span>
+                            <span style="font-weight:600; font-size:15px;">固定紅方在下 (預設)</span>
                         </label>
                         <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
                             <input type="radio" name="pvp-style" value="FIXED_BLACK" style="width:18px; height:18px; accent-color: var(--primary);"> 
@@ -725,10 +729,13 @@
                 </div>
 
                 <div class="info-card" style="height:160px;">
-                    <div class="info-title">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.1 12 6"/><path d="m5.1 8-2.9-.8"/><path d="m6 12-1.9 2"/><path d="M7.2 2.2 8 5.1"/><path d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"/></svg> 即時棋譜紀錄
+                    <div class="info-title" style="justify-content: space-between;">
+                        <span style="display:flex; align-items:center; gap:4px;">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.1 12 6"/><path d="m5.1 8-2.9-.8"/><path d="m6 12-1.9 2"/><path d="M7.2 2.2 8 5.1"/><path d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"/></svg> 即時棋譜紀錄
+                        </span>
+                        <span id="copy-history-hint" style="font-size: 11px; color: var(--text-muted); font-weight: normal;">點選棋譜複製</span>
                     </div>
-                    <div id="history-list" class="history-list"></div>
+                    <div id="history-list" class="history-list" title="點選以複製完整棋譜"></div>
                 </div>
 
                 <div class="info-card hidden" id="pvp-ingame-settings">
@@ -736,7 +743,7 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg> 雙人對戰視角切換
                     </div>
                     <select id="pvp-style-select" style="width:100%; padding:8px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-input); color:var(--text-main); font-weight:bold; outline:none; cursor:pointer;">
-                        <option value="FIXED_RED">固定紅方在下</option>
+                        <option value="FIXED_RED">固定紅方在下 (預設)</option>
                         <option value="FIXED_BLACK">固定黑方在下</option>
                         <option value="FACING">面對面 (黑方反轉)</option>
                         <option value="FLIP">自動翻轉 (跟隨回合)</option>
@@ -3327,6 +3334,70 @@
                 return minEval;
             }
         }
+
+        // 點選棋譜區域即可複製完整棋譜
+        (function() {
+            const historyListEl = document.getElementById('history-list');
+            const copyHintEl = document.getElementById('copy-history-hint');
+            let copyHintTimer = null;
+
+            function buildHistoryText() {
+                if (!moveNotations || moveNotations.length === 0) return '';
+                const lines = [];
+                for (let i = 0; i < moveNotations.length; i += 2) {
+                    const round = Math.floor(i / 2) + 1;
+                    const redMove = moveNotations[i] || '';
+                    const blackMove = moveNotations[i + 1] || '';
+                    lines.push(blackMove ? `${round}. ${redMove} ${blackMove}` : `${round}. ${redMove}`);
+                }
+                return lines.join('\n');
+            }
+
+            if (historyListEl) {
+                historyListEl.addEventListener('click', () => {
+                    const text = buildHistoryText();
+                    if (!text) return;
+
+                    const onSuccess = () => {
+                        historyListEl.classList.add('copied');
+                        if (copyHintEl) {
+                            copyHintEl.innerText = '已複製！';
+                            copyHintEl.style.color = 'var(--success)';
+                        }
+                        if (copyHintTimer) clearTimeout(copyHintTimer);
+                        copyHintTimer = setTimeout(() => {
+                            historyListEl.classList.remove('copied');
+                            if (copyHintEl) {
+                                copyHintEl.innerText = '點選棋譜複製';
+                                copyHintEl.style.color = 'var(--text-muted)';
+                            }
+                        }, 1500);
+                    };
+
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(text).then(onSuccess).catch(() => {
+                            fallbackCopy(text, onSuccess);
+                        });
+                    } else {
+                        fallbackCopy(text, onSuccess);
+                    }
+                });
+            }
+
+            function fallbackCopy(text, cb) {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                try {
+                    document.execCommand('copy');
+                    cb();
+                } catch (e) {}
+                document.body.removeChild(ta);
+            }
+        })();
     </script>
 </body>
 </html>
